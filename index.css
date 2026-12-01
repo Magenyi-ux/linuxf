@@ -232,3 +232,22 @@ body { background-color: var(--spherelearn-bg); }
 .offline-dark-surface .deep-dive-markdown th,
 .offline-dark-surface .deep-dive-markdown td { border-color: #46554A; }
 .offline-dark-surface .deep-dive-markdown hr { border-color: #46554A; }
+
+
+/* Slate-based screens (notes, AI tutor, and Failure Room) use the same dark surface. */
+.offline-dark-surface .bg-slate-50 { background-color: #202923 !important; }
+.offline-dark-surface .bg-slate-100 { background-color: #29332C !important; }
+.offline-dark-surface .border-slate-50,
+.offline-dark-surface .border-slate-100,
+.offline-dark-surface .border-slate-200 { border-color: #344139 !important; }
+.offline-dark-surface .text-slate-950,
+.offline-dark-surface .text-slate-900,
+.offline-dark-surface .text-slate-800 { color: #F5F7F4 !important; }
+.offline-dark-surface .text-slate-700,
+.offline-dark-surface .text-slate-600 { color: #D5DED7 !important; }
+.offline-dark-surface .text-slate-500,
+.offline-dark-surface .text-slate-400 { color: #A4B2A8 !important; }
+.offline-dark-surface .text-slate-300 { color: #819287 !important; }
+.offline-dark-surface .bg-slate-900 { background-color: #111713 !important; }
+.offline-dark-surface .bg-slate-900.text-white,
+.offline-dark-surface .bg-brand-900.text-white { color: #F5F7F4 !important; }
