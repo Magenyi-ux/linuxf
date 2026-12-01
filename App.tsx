@@ -990,7 +990,7 @@ const AppShell: React.FC = () => {
                     setPracticeMode('TEST');
                     setScreen('PRACTICE');
                   }}
-                  className="px-12 py-5 bg-primary-600 text-white font-black rounded-2xl hover:bg-primary-700 shadow-2xl shadow-primary-500/40 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-3 scale-110"
+                  className="px-12 py-5 bg-primary-600 text-white font-black rounded-2xl hover:bg-primary-700 shadow-lg shadow-primary-500/40 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-3 scale-110"
                >
                   START RANDOM QUIZ <ArrowRight className="w-5 h-5" />
                </button>
@@ -1074,7 +1074,7 @@ const AppShell: React.FC = () => {
                 <div className="overflow-y-auto px-4 py-4 sm:px-6 sm:py-5 space-y-3 flex-1 sidebar-scrollbar bg-gray-50/50">
                     {Object.keys(books).length === 0 ? (
                         <div className="text-center text-gray-400 py-16 flex flex-col items-center">
-                            <div className="bg-white p-6 rounded-[32px] mb-4 shadow-sm">
+                            <div className="bg-white p-6 rounded-xl mb-4 shadow-sm">
                                  <Library className="w-12 h-12 text-gray-200" />
                             </div>
                             <p className="text-lg font-black text-gray-900">Your library is empty.</p>
@@ -1082,7 +1082,7 @@ const AppShell: React.FC = () => {
                         </div>
                     ) : (
                         (Object.values(books) as Book[]).sort((a,b) => b.dateCreated - a.dateCreated).map((book) => (
-                            <div key={book.id} className="flex items-center justify-between p-5 bg-white border border-gray-100 rounded-[32px] hover:border-primary-300 transition-all shadow-sm hover:shadow-xl group">
+                            <div key={book.id} className="flex items-center justify-between p-5 bg-white border border-gray-100 rounded-xl hover:border-primary-300 transition-all shadow-sm hover:shadow-sm group">
                                 <div className="flex items-center gap-5">
                                     <div className="w-14 h-14 rounded-2xl bg-gray-50 flex items-center justify-center text-gray-300 font-black text-lg group-hover:bg-primary-50 group-hover:text-primary-600 transition-all relative">
                                         {book.year.slice(2)}
