@@ -34,21 +34,21 @@ const STREAMS: { id: StreamType; label: string; icon: React.ElementType; color: 
     id: 'SCIENCE', 
     label: 'Science', 
     icon: Atom, 
-    color: 'bg-blue-500',
+    color: 'bg-brand-600',
     description: 'Engineering, Medicine, Technology'
   }, 
   { 
     id: 'COMMERCIAL', 
     label: 'Commercial', 
     icon: TrendingUp, 
-    color: 'bg-orange-500',
+    color: 'bg-brand-600',
     description: 'Business, Accounting, Economics' 
   },
   { 
     id: 'ARTS', 
     label: 'Arts & Humanities', 
     icon: Feather, 
-    color: 'bg-pink-500',
+    color: 'bg-brand-600',
     description: 'Law, History, Languages' 
   }
 ];
@@ -72,15 +72,6 @@ const SUBJECTS_BY_STREAM: Record<StreamType, Subject[]> = {
     Subject.CRS, Subject.IRS
   ]
 };
-
-const HOME_QUOTES = [
-  "Prepare for your exams.",
-  "Master your subjects with ease.",
-  "The smartest way to study offline.",
-  "Excellence is a habit, practice often.",
-  "Your journey to success starts here.",
-  "Crack WAEC, JAMB & NECO with confidence."
-];
 
 const AppShell: React.FC = () => {
   const { user: supabaseUser, profile: authProfile, loading: authLoading, signOut } = useAuth();
@@ -114,8 +105,6 @@ const AppShell: React.FC = () => {
     chatBotPosition: null
   });
   const isLoggedIn = Boolean(supabaseUser);
-  const [currentQuoteIndex, setCurrentQuoteIndex] = useState(0);
-  const [displayText, setDisplayText] = useState('');
   const [referralSummary, setReferralSummary] = useState<ReferralSummary | null>(null);
   const [cloudProgress, setCloudProgress] = useState({
     xp: 0,
@@ -188,33 +177,6 @@ const AppShell: React.FC = () => {
       .then(data => setApkMetadata(data))
       .catch(() => {});
   }, []);
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setCurrentQuoteIndex((prev) => (prev + 1) % HOME_QUOTES.length);
-    }, 6000);
-    return () => clearInterval(interval);
-  }, []);
-
-  useEffect(() => {
-    let currentText = '';
-    let charIndex = 0;
-    const quote = HOME_QUOTES[currentQuoteIndex];
-
-    setDisplayText('');
-
-    const typingInterval = setInterval(() => {
-      if (charIndex < quote.length) {
-        currentText += quote[charIndex];
-        setDisplayText(currentText);
-        charIndex++;
-      } else {
-        clearInterval(typingInterval);
-      }
-    }, 50);
-
-    return () => clearInterval(typingInterval);
-  }, [currentQuoteIndex]);
 
   useEffect(() => {
     trackEvent('app_session_start');
@@ -640,14 +602,14 @@ const AppShell: React.FC = () => {
   };
 
   return (
-    <div className={offlineStudySurface ? 'offline-dark min-h-screen' : 'min-h-screen'}>
-      <header className="sticky top-0 z-40 bg-white/90 backdrop-blur-xl border-b border-gray-100">
-        <div className="max-w-6xl mx-auto px-4 md:px-8 h-20 flex items-center justify-between">
+    <div className={offlineStudySurface ? 'offline-dark-surface min-h-screen' : 'min-h-screen'}>
+      <header className="sticky top-0 z-40 border-b border-brand-200 bg-white">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 md:px-8">
           <button onClick={resetApp} className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-primary-600 rounded-xl flex items-center justify-center shadow-lg shadow-primary-500/20">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-900">
               <GraduationCap className="w-6 h-6 text-white" />
             </div>
-            <span className="text-xl font-black tracking-tight text-gray-900">Examply</span>
+            <span className="text-lg font-bold tracking-tight text-brand-900">Examply</span>
           </button>
 
           <div className="flex items-center gap-2">
@@ -687,41 +649,41 @@ const AppShell: React.FC = () => {
         </aside>
       )}
 
-      <main className="max-w-6xl mx-auto px-4 md:px-8 py-10 pb-28">
+      <main className="mx-auto max-w-6xl px-4 py-6 pb-28 md:px-8 md:py-8">
         {screen === 'HOME' && (
-          <div className="mx-auto max-w-5xl animate-fade-in space-y-6 sm:space-y-8">
+          <div className="mx-auto max-w-5xl space-y-7">
             <section className="px-1 py-1">
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary-700">SphereLearn · Education Beyond Connectivity</p>
-              <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-brand-600">Your study space</p>
+              <h1 className="mt-2 text-2xl font-bold tracking-tight text-brand-900 sm:text-3xl">
                 Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}{isLoggedIn && supabaseUser?.email ? `, ${supabaseUser.email.split('@')[0]}` : ''}
               </h1>
-              <p className="mt-1 text-sm text-slate-500">Let's make progress today.</p>
+              <p className="mt-1 text-sm text-brand-600">Pick up where you left off or start a focused session.</p>
             </section>
 
-            <section className="overflow-hidden rounded-3xl bg-primary-600 p-6 text-white shadow-lg shadow-blue-900/10 sm:p-8">
-              <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
+            <section className="overflow-hidden rounded-2xl border border-brand-200 bg-white p-5 sm:p-7">
+              <div className="flex flex-col items-start justify-between gap-5 sm:flex-row sm:items-center">
                 <div className="max-w-xl">
-                  <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold text-white">
+                  <div className="mb-3 inline-flex items-center gap-2 rounded-md bg-brand-100 px-2.5 py-1.5 text-xs font-semibold text-brand-700">
                     <WifiOff className="h-4 w-4" /> OFFLINE-FIRST LEARNING
                   </div>
-                  <h2 className="text-2xl font-extrabold leading-tight sm:text-3xl">{Object.keys(books).length ? 'Continue studying' : 'Start your preparation'}</h2>
-                  <p className="mt-2 max-w-lg text-sm leading-relaxed text-white/85 sm:text-base">
+                  <h2 className="text-xl font-bold leading-tight text-brand-900 sm:text-2xl">{Object.keys(books).length ? 'Continue studying' : 'Start your preparation'}</h2>
+                  <p className="mt-2 max-w-lg text-sm leading-relaxed text-brand-600 sm:text-base">
                     {Object.keys(books).length ? 'Pick up with your downloaded question packs and keep learning, even without data.' : 'Build your first study session with JAMB, WAEC and NECO past questions.'}
                   </p>
                 </div>
-                <button onClick={() => setScreen('STREAM_SELECT')} className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-extrabold text-primary-700 transition hover:bg-blue-50 focus:outline-none focus:ring-2 focus:ring-white focus:ring-offset-2 focus:ring-offset-primary-600">
+                <button onClick={() => setScreen('STREAM_SELECT')} className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-brand-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2">
                   Practice now <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
             </section>
 
             <section className="grid grid-cols-2 gap-3 sm:gap-4" aria-label="Study statistics">
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+              <div className="rounded-xl border border-brand-200 bg-white p-4 sm:p-5">
                 <p className="text-xs font-semibold text-slate-500">Accuracy</p>
                 <p className="mt-2 text-2xl font-extrabold text-slate-900">{cloudProgress.attempted ? `${Math.round((cloudProgress.correct / cloudProgress.attempted) * 100)}%` : '—'}</p>
                 <p className="mt-1 text-xs text-slate-500">Across synced attempts</p>
               </div>
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+              <div className="rounded-xl border border-brand-200 bg-white p-4 sm:p-5">
                 <p className="text-xs font-semibold text-slate-500">Study streak</p>
                 <p className="mt-2 text-2xl font-extrabold text-slate-900">{cloudProgress.streak}<span className="ml-1 text-sm font-semibold text-slate-500">days</span></p>
                 <p className="mt-1 text-xs text-slate-500">Keep your routine going</p>
@@ -790,7 +752,7 @@ const AppShell: React.FC = () => {
             <p className="text-gray-500 mb-10">Select a past-question bank to download for offline study.</p>
             <div className="grid md:grid-cols-3 gap-5">
               {Object.values(ExamType).filter(e => e !== ExamType.STUDY_RAND).map(exam => (
-                <button key={exam} onClick={() => { setSelectedExam(exam); setScreen('SUBJECT_SELECT'); }} className="p-7 bg-white border border-gray-100 rounded-[32px] text-left hover:border-primary-300 hover:shadow-xl transition-all">
+                <button key={exam} onClick={() => { setSelectedExam(exam); setScreen('SUBJECT_SELECT'); }} className="rounded-xl border border-brand-200 bg-white p-5 text-left transition-colors hover:border-brand-500">
                   <h3 className="text-2xl font-black text-gray-900">{exam}</h3>
                   <p className="text-sm text-gray-500 mt-2">Past questions and offline practice.</p>
                 </button>
@@ -805,7 +767,7 @@ const AppShell: React.FC = () => {
             <h2 className="text-4xl font-black text-gray-900 mb-8">Select a subject</h2>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {SUBJECTS_BY_STREAM[selectedStream].map(subject => (
-                <button key={subject} onClick={() => { setSelectedSubject(subject); setScreen('YEAR_SELECT'); }} className="p-5 bg-white border border-gray-100 rounded-2xl text-left hover:border-primary-300 hover:shadow-lg transition-all flex items-center gap-4">
+                <button key={subject} onClick={() => { setSelectedSubject(subject); setScreen('YEAR_SELECT'); }} className="flex items-center gap-4 rounded-xl border border-brand-200 bg-white p-4 text-left transition-colors hover:border-brand-500">
                   <div className="w-11 h-11 bg-primary-50 text-primary-600 rounded-xl flex items-center justify-center">{getSubjectIcon(subject)}</div>
                   <span className="font-black text-gray-900">{subject}</span>
                 </button>
@@ -820,16 +782,15 @@ const AppShell: React.FC = () => {
                     <ArrowLeft className="w-4 h-4" /> Back to Subjects
                 </button>
 
-                <div className="bg-gradient-to-r from-primary-600 to-primary-900 p-8 rounded-[40px] mb-10 shadow-2xl shadow-primary-500/20 relative overflow-hidden">
-                    <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full -translate-y-1/2 translate-x-1/2 blur-3xl"></div>
+                <div className="relative mb-8 overflow-hidden rounded-2xl border border-brand-200 bg-brand-900 p-5 sm:p-7">
                     <div className="relative z-10 flex items-center justify-between">
                         <div>
-                            <span className="inline-block px-3 py-1 bg-white/20 backdrop-blur-md rounded-lg text-[10px] font-black text-white uppercase tracking-widest mb-3">
+                            <span className="mb-3 inline-block rounded-md bg-white/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-widest text-white">
                                 {selectedExam} Question Bank
                             </span>
                             <h2 className="text-4xl font-black text-white">{selectedSubject}</h2>
                         </div>
-                        <div className="bg-white/20 backdrop-blur-md p-4 rounded-3xl border border-white/20">
+                        <div className="rounded-xl border border-white/15 bg-white/10 p-3">
                             <div className="text-white">
                                 {getSubjectIcon(selectedSubject)}
                             </div>
@@ -862,7 +823,7 @@ const AppShell: React.FC = () => {
                         const book = books[bookId];
 
                         return (
-                            <div key={year} className="group bg-white p-5 rounded-[32px] border border-gray-100 hover:border-primary-200 hover:shadow-xl transition-all flex items-center justify-between">
+                            <div key={year} className="group flex items-center justify-between gap-3 rounded-xl border border-brand-200 bg-white p-4 transition-colors hover:border-brand-500 sm:p-5">
                                 <div className="flex items-center gap-5">
                                     <div className={`w-14 h-14 rounded-2xl flex items-center justify-center font-black text-xl shadow-inner ${isDownloaded ? 'bg-primary-50 text-primary-600' : 'bg-gray-50 text-gray-300'}`}>
                                         {year.slice(2)}
