@@ -23,7 +23,7 @@ import {
   GraduationCap, ArrowRight, Library, DownloadCloud, BookOpen, MessageCircle, 
   Trash2, Calculator, BookA, Atom, FlaskConical, Dna, Bookmark, 
   TrendingUp, Landmark, Feather, WifiOff, Play,
-  Leaf, Briefcase, Globe, Scale, ScrollText, BookHeart, Moon, Sun, Map, X, Trophy, Home, ArrowLeft, Search, User, LogOut, LogIn, FileText, Menu
+  Leaf, Briefcase, Globe, Scale, ScrollText, BookHeart, Moon, Sun, Map, X, Trophy, Home, ArrowLeft, Search, User, LogOut, LogIn, FileText, Menu, AlertCircle
 } from 'lucide-react';
 
 // Stream Definitions
@@ -748,8 +748,21 @@ const AppShell: React.FC = () => {
               </div>
             </section>
 
-            <FailureRoom userId={supabaseUser?.id} books={books} compact onRetry={handleRetryFailedQuestion} />
+            <FailureRoom userId={supabaseUser?.id} books={books} compact onOpen={() => setScreen('FAILURE_ROOM')} onRetry={handleRetryFailedQuestion} />
 
+          </div>
+        )}
+
+        {screen === 'FAILURE_ROOM' && (
+          <div className="mx-auto max-w-5xl animate-fade-in">
+            <button onClick={() => setScreen('HOME')} className="mb-6 inline-flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-semibold text-slate-500 transition hover:bg-slate-100 hover:text-slate-900">
+              <ArrowLeft className="h-4 w-4" /> Back to Home
+            </button>
+            <div className="mb-5">
+              <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">Failure Room</h1>
+              <p className="mt-1 text-sm text-slate-500">Review missed questions, understand mistakes, and retry them when ready.</p>
+            </div>
+            <FailureRoom userId={supabaseUser?.id} books={books} onRetry={handleRetryFailedQuestion} />
           </div>
         )}
 
@@ -1058,6 +1071,7 @@ const AppShell: React.FC = () => {
                 <button role="menuitem" onClick={() => { setShowMoreMenu(false); setShowLibrary(true); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50"><Library className="h-5 w-5 text-slate-500" /> My library</button>
                 {isLoggedIn && <button role="menuitem" onClick={() => { setShowMoreMenu(false); setShowSavedNotes(true); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50"><Bookmark className="h-5 w-5 text-slate-500" /> Saved study notes</button>}
                 <button role="menuitem" onClick={() => { setShowMoreMenu(false); setScreen('NOTE_GENERATOR'); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50"><FileText className="h-5 w-5 text-slate-500" /> Create study note</button>
+                <button role="menuitem" onClick={() => { setShowMoreMenu(false); setScreen('FAILURE_ROOM'); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50"><AlertCircle className="h-5 w-5 text-slate-500" /> Failure Room</button>
                 <button role="menuitem" onClick={() => { setShowMoreMenu(false); setOfflineDarkMode(value => !value); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">{offlineDarkMode ? <Sun className="h-5 w-5 text-slate-500" /> : <Moon className="h-5 w-5 text-slate-500" />} {offlineDarkMode ? 'Use light appearance' : 'Use dark appearance'}</button>
                 <button role="menuitem" onClick={() => { setShowMoreMenu(false); setScreen(isLoggedIn ? 'PROFILE' : 'AUTH'); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">{isLoggedIn ? <User className="h-5 w-5 text-slate-500" /> : <LogIn className="h-5 w-5 text-slate-500" />} {isLoggedIn ? 'Account' : 'Sign in'}</button>
               </div>
