@@ -191,7 +191,7 @@ export const FailureRoom: React.FC<FailureRoomProps> = ({ userId, onRetry, compa
         <div className="rounded-xl bg-amber-50 p-3 text-amber-700"><AlertCircle className="h-5 w-5" /></div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-extrabold text-slate-900">{compact && !showAll ? "Failure Room" : "Future Room · Exam History"}</h2>
+            <h2 className="font-extrabold text-slate-900">{compact && !showAll ? "Failure Room" : "Failure Room · Review history"}</h2>
             <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">{records.length} to review</span>
           </div>
           <p className="mt-1 text-sm leading-relaxed text-slate-500">Search past mistakes by exam, year, subject or question. Open any record to review its metadata and retry it.</p>
