@@ -65,10 +65,11 @@ interface FailureRoomProps {
   userId?: string | null;
   onRetry: (record: FailedQuestionRecord) => void;
   compact?: boolean;
+  onOpen?: () => void;
   books?: Record<string, Book>;
 }
 
-export const FailureRoom: React.FC<FailureRoomProps> = ({ userId, onRetry, compact = false, books = {} }) => {
+export const FailureRoom: React.FC<FailureRoomProps> = ({ userId, onRetry, compact = false, onOpen, books = {} }) => {
   const [records, setRecords] = useState<FailedQuestionRecord[]>([]);
   const [showAll, setShowAll] = useState(!compact);
   const [searchQuery, setSearchQuery] = useState('');
@@ -167,6 +168,22 @@ export const FailureRoom: React.FC<FailureRoomProps> = ({ userId, onRetry, compa
   const availableYears = [...new Set(records.map(record => metadataFor(record).year).filter(Boolean))].sort((a, b) => b.localeCompare(a));
   const availableSubjects = [...new Set(records.map(record => String(record.subject)))].sort();
   const visibleRecords = showAll ? filteredRecords : filteredRecords.slice(0, 3);
+
+  if (compact && !showAll) {
+    return (
+      <section aria-label="Failure Room" className="rounded-xl border border-slate-200 bg-white">
+        <button type="button" onClick={() => onOpen ? onOpen() : setShowAll(true)} className="flex w-full items-center gap-3 rounded-xl p-3 text-left transition hover:bg-slate-50 sm:p-4">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700"><AlertCircle className="h-5 w-5" /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-bold text-slate-900">Failure Room</span>
+            <span className="mt-0.5 block text-xs text-slate-500">Review mistakes and retry missed questions</span>
+          </span>
+          <span className="shrink-0 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-800">{records.length} to review</span>
+          <ChevronDown className="h-4 w-4 shrink-0 text-slate-400" />
+        </button>
+      </section>
+    );
+  }
 
   return (
     <section className="rounded-2xl border border-amber-200 bg-white p-5 sm:p-6" aria-label="Failure Room">
