@@ -1075,9 +1075,9 @@ const AppShell: React.FC = () => {
 
       {/* Library Modal */}
       {showLibrary && (
-        <div className="fixed inset-0 bg-gray-900/60 backdrop-blur-md z-50 flex items-center justify-center p-6 animate-fade-in" onClick={(e) => { if(e.target === e.currentTarget) setShowLibrary(false); }}>
-            <div className={`${offlineStudySurface ? 'offline-dark-surface bg-slate-900 border-slate-800' : 'bg-[#fafafa] border-white'} rounded-[40px] w-full max-w-xl max-h-[85vh] flex flex-col shadow-[0_0_50px_rgba(0,0,0,0.1)] overflow-hidden animate-scale-in border`}>
-                <div className="px-8 py-6 border-b border-gray-100 flex justify-between items-center bg-white">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 p-0 backdrop-blur-md animate-fade-in sm:p-6" onClick={(e) => { if(e.target === e.currentTarget) setShowLibrary(false); }}>
+            <div className={`${offlineStudySurface ? 'offline-dark-surface bg-slate-900 border-slate-800' : 'bg-[#fafafa] border-white'} rounded-none sm:rounded-2xl w-full h-[100dvh] sm:h-auto max-w-xl max-h-[100dvh] sm:max-h-[85vh] flex flex-col shadow-[0_0_50px_rgba(0,0,0,0.1)] overflow-hidden animate-scale-in border`}>
+                <div className="px-4 py-4 sm:px-6 sm:py-5 border-b border-gray-100 flex justify-between items-center bg-white">
                     <div className="flex items-center gap-4">
                         <div className="bg-primary-50 p-3 rounded-2xl">
                           <Library className="w-6 h-6 text-primary-600" />
@@ -1092,7 +1092,7 @@ const AppShell: React.FC = () => {
                     </button>
                 </div>
                 
-                <div className="overflow-y-auto px-8 py-6 space-y-4 flex-1 sidebar-scrollbar bg-gray-50/50">
+                <div className="overflow-y-auto px-4 py-4 sm:px-6 sm:py-5 space-y-3 flex-1 sidebar-scrollbar bg-gray-50/50">
                     {Object.keys(books).length === 0 ? (
                         <div className="text-center text-gray-400 py-16 flex flex-col items-center">
                             <div className="bg-white p-6 rounded-[32px] mb-4 shadow-sm">
@@ -1148,7 +1148,7 @@ const AppShell: React.FC = () => {
                         ))
                     )}
                 </div>
-                 <div className="p-8 bg-white border-t border-gray-50 text-center">
+                 <div className="p-4 sm:p-6 bg-white border-t border-gray-50 text-center">
                     <button onClick={() => setShowLibrary(false)} className="w-full py-4 bg-gray-50 text-sm font-black text-gray-400 rounded-2xl hover:text-primary-600 hover:bg-primary-50 transition-all">
                         CLOSE LIBRARY
                     </button>
