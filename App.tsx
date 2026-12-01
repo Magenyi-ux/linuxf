@@ -23,7 +23,7 @@ import {
   GraduationCap, ArrowRight, Library, DownloadCloud, BookOpen, MessageCircle, 
   Trash2, Calculator, BookA, Atom, FlaskConical, Dna, Bookmark, 
   TrendingUp, Landmark, Feather, WifiOff, Play,
-  Leaf, Briefcase, Globe, Scale, ScrollText, BookHeart, Moon, Sun, Map, X, Trophy, Home, ArrowLeft, Search, User, LogOut, LogIn, FileText
+  Leaf, Briefcase, Globe, Scale, ScrollText, BookHeart, Moon, Sun, Map, X, Trophy, Home, ArrowLeft, Search, User, LogOut, LogIn, FileText, Menu
 } from 'lucide-react';
 
 // Stream Definitions
@@ -93,6 +93,7 @@ const AppShell: React.FC = () => {
   const [currentSources, setCurrentSources] = useState<string[]>([]);
   const [practiceMode, setPracticeMode] = useState<'STUDY' | 'TEST'>('STUDY');
   const [showLibrary, setShowLibrary] = useState(false);
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showSavedNotes, setShowSavedNotes] = useState(false);
   const [activeBookId, setActiveBookId] = useState<string | null>(null);
   const [isSearching, setIsSearching] = useState(false);
@@ -650,9 +651,9 @@ const AppShell: React.FC = () => {
           </button>
 
           <div className="flex items-center gap-2">
-            {<button onClick={() => setScreen('STUDY_CHAT')} className="flex items-center gap-2 rounded-xl p-3 text-primary-700 transition-colors hover:bg-primary-50" aria-label="Study Chat" title="Study Chat"><MessageCircle className="h-5 w-5" /><span className="hidden text-sm font-semibold sm:inline">Study Chat</span></button>}
-            {<button onClick={() => setScreen('NOTE_GENERATOR')} className="flex items-center gap-2 rounded-xl p-3 text-primary-700 transition-colors hover:bg-primary-50" aria-label="Note Generator" title="Note Generator"><FileText className="h-5 w-5" /><span className="hidden text-sm font-semibold sm:inline">Note Generator</span></button>}
-            {isLoggedIn && <button onClick={() => setShowSavedNotes(true)} className="flex items-center gap-2 rounded-xl p-3 text-primary-700 transition-colors hover:bg-primary-50" aria-label="Saved study notes" title="Saved study notes"><Bookmark className="h-5 w-5" /><span className="hidden text-sm font-semibold sm:inline">Study notes</span></button>}
+            {<button onClick={() => setScreen('STUDY_CHAT')} className="hidden sm:flex items-center gap-2 rounded-xl p-3 text-primary-700 transition-colors hover:bg-primary-50" aria-label="Study Chat" title="Study Chat"><MessageCircle className="h-5 w-5" /><span className="hidden text-sm font-semibold sm:inline">Study Chat</span></button>}
+            {<button onClick={() => setScreen('NOTE_GENERATOR')} className="hidden sm:flex items-center gap-2 rounded-xl p-3 text-primary-700 transition-colors hover:bg-primary-50" aria-label="Note Generator" title="Note Generator"><FileText className="h-5 w-5" /><span className="hidden text-sm font-semibold sm:inline">Note Generator</span></button>}
+            {isLoggedIn && <button onClick={() => setShowSavedNotes(true)} className="hidden sm:flex items-center gap-2 rounded-xl p-3 text-primary-700 transition-colors hover:bg-primary-50" aria-label="Saved study notes" title="Saved study notes"><Bookmark className="h-5 w-5" /><span className="hidden text-sm font-semibold sm:inline">Study notes</span></button>}
             <button onClick={() => setScreen(isLoggedIn ? 'PROFILE' : 'AUTH')} className="p-3 hover:bg-gray-50 rounded-xl transition-colors">
               {isLoggedIn ? <User className="w-5 h-5 text-gray-700" /> : <LogIn className="w-5 h-5 text-gray-700" />}
             </button>
@@ -1047,7 +1048,34 @@ const AppShell: React.FC = () => {
 
       {showSavedNotes && <StudyNotesLibrary onClose={() => setShowSavedNotes(false)} />}
 
-      {/* Library Modal */}
+      {/* Mobile primary navigation: keep core destinations within thumb reach. */}
+      {!['AUTH', 'ADMIN', 'PROFILE', 'PRACTICE', 'RESULTS', 'LOADING'].includes(screen) && (
+        <>
+          {showMoreMenu && (
+            <>
+              <button aria-label="Close More menu" className="fixed inset-0 z-40 bg-black/20 sm:hidden" onClick={() => setShowMoreMenu(false)} />
+              <div className="fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-3 z-50 w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl sm:hidden" role="menu" aria-label="More options">
+                <button role="menuitem" onClick={() => { setShowMoreMenu(false); setShowLibrary(true); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50"><Library className="h-5 w-5 text-slate-500" /> My library</button>
+                {isLoggedIn && <button role="menuitem" onClick={() => { setShowMoreMenu(false); setShowSavedNotes(true); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50"><Bookmark className="h-5 w-5 text-slate-500" /> Saved study notes</button>}
+                <button role="menuitem" onClick={() => { setShowMoreMenu(false); setScreen('NOTE_GENERATOR'); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50"><FileText className="h-5 w-5 text-slate-500" /> Create study note</button>
+                <button role="menuitem" onClick={() => { setShowMoreMenu(false); setOfflineDarkMode(value => !value); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">{offlineDarkMode ? <Sun className="h-5 w-5 text-slate-500" /> : <Moon className="h-5 w-5 text-slate-500" />} {offlineDarkMode ? 'Use light appearance' : 'Use dark appearance'}</button>
+                <button role="menuitem" onClick={() => { setShowMoreMenu(false); setScreen(isLoggedIn ? 'PROFILE' : 'AUTH'); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold text-slate-700 hover:bg-slate-50">{isLoggedIn ? <User className="h-5 w-5 text-slate-500" /> : <LogIn className="h-5 w-5 text-slate-500" />} {isLoggedIn ? 'Account' : 'Sign in'}</button>
+              </div>
+            </>
+          )}
+          <nav aria-label="Primary navigation" className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-1 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(15,23,42,0.06)] backdrop-blur-xl sm:hidden">
+            <div className="mx-auto grid max-w-lg grid-cols-5 gap-1">
+              <button onClick={() => { setShowMoreMenu(false); resetApp(); }} aria-current={screen === 'HOME' ? 'page' : undefined} className={['flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-[11px] font-semibold transition', screen === 'HOME' ? 'bg-primary-50 text-primary-700' : 'text-slate-500 hover:bg-slate-50'].join(' ')}><Home className="h-5 w-5" /><span>Home</span></button>
+              <button onClick={() => { setShowMoreMenu(false); setScreen('STREAM_SELECT'); }} aria-current={['STREAM_SELECT', 'EXAM_SELECT', 'SUBJECT_SELECT', 'YEAR_SELECT'].includes(screen) ? 'page' : undefined} className={['flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-[11px] font-semibold transition', ['STREAM_SELECT', 'EXAM_SELECT', 'SUBJECT_SELECT', 'YEAR_SELECT'].includes(screen) ? 'bg-primary-50 text-primary-700' : 'text-slate-500 hover:bg-slate-50'].join(' ')}><BookOpen className="h-5 w-5" /><span>Learn</span></button>
+              <button onClick={() => { setShowMoreMenu(false); setScreen('STUDY_RAND_SUBJECTS'); }} aria-current={screen === 'STUDY_RAND_SUBJECTS' ? 'page' : undefined} className={['flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-[11px] font-semibold transition', screen === 'STUDY_RAND_SUBJECTS' ? 'bg-primary-50 text-primary-700' : 'text-slate-500 hover:bg-slate-50'].join(' ')}><GraduationCap className="h-5 w-5" /><span>Practice</span></button>
+              <button onClick={() => { setShowMoreMenu(false); setScreen('STUDY_CHAT'); }} aria-current={screen === 'STUDY_CHAT' ? 'page' : undefined} className={['flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-[11px] font-semibold transition', screen === 'STUDY_CHAT' ? 'bg-primary-50 text-primary-700' : 'text-slate-500 hover:bg-slate-50'].join(' ')}><MessageCircle className="h-5 w-5" /><span>AI Tutor</span></button>
+              <button onClick={() => setShowMoreMenu(value => !value)} aria-expanded={showMoreMenu} aria-haspopup="menu" className={['flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-[11px] font-semibold transition', showMoreMenu ? 'bg-primary-50 text-primary-700' : 'text-slate-500 hover:bg-slate-50'].join(' ')}><Menu className="h-5 w-5" /><span>More</span></button>
+            </div>
+          </nav>
+        </>
+      )}
+
+      {/* Library Modal */
       {showLibrary && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 p-0 backdrop-blur-md animate-fade-in sm:p-6" onClick={(e) => { if(e.target === e.currentTarget) setShowLibrary(false); }}>
             <div className={`${offlineStudySurface ? 'offline-dark-surface bg-slate-900 border-slate-800' : 'bg-[#fafafa] border-white'} rounded-none sm:rounded-2xl w-full h-[100dvh] sm:h-auto max-w-xl max-h-[100dvh] sm:max-h-[85vh] flex flex-col shadow-[0_0_50px_rgba(0,0,0,0.1)] overflow-hidden animate-scale-in border`}>
