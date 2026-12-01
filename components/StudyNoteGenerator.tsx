@@ -225,6 +225,16 @@ export const StudyNoteGenerator: React.FC<StudyNoteGeneratorProps> = ({ onBack, 
         <div><h1 className="text-xl font-extrabold text-slate-900">Study Note Generator</h1><p className="text-sm text-slate-500">Create a complete study note with visual diagrams, examples, and review questions.</p></div>
       </header>
 
+      {!user && (
+        <div className="flex flex-col gap-3 rounded-xl border border-brand-200 bg-brand-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold text-brand-900">Sign in to generate a study note</p>
+            <p className="mt-1 text-sm text-brand-600">Your generated notes can then be saved to your personal library.</p>
+          </div>
+          <button type="button" onClick={onSignIn} className="inline-flex shrink-0 items-center justify-center rounded-lg bg-brand-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700">Sign in</button>
+        </div>
+      )}
+
       <form onSubmit={generateNote} className="grid gap-4 rounded-xl border border-brand-200 bg-white p-4 sm:p-6">
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="grid gap-2 text-sm font-semibold text-slate-700">Subject
