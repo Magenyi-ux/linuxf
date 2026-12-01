@@ -116,16 +116,16 @@
 }
 
 .offline-dark-surface .bg-primary-50 {
-  background-color: rgb(69 153 255 / 0.16) !important;
+  background-color: rgb(184 232 207 / 0.13) !important;
 }
 
 .offline-dark-surface .text-primary-900 {
-  color: #dce9ff !important;
+  color: #D9F5E5 !important;
 }
 
 .offline-dark-surface .text-primary-700,
 .offline-dark-surface .text-primary-600 {
-  color: #8ab4f8 !important;
+  color: #B8E8CF !important;
 }
 
 .offline-dark-surface .sidebar-scrollbar::-webkit-scrollbar-thumb {
