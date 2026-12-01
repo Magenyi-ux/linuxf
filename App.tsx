@@ -1062,7 +1062,7 @@ const AppShell: React.FC = () => {
       {showSavedNotes && <StudyNotesLibrary onClose={() => setShowSavedNotes(false)} />}
 
       {/* Mobile primary navigation: keep core destinations within thumb reach. */}
-      {!['AUTH', 'ADMIN', 'PROFILE', 'PRACTICE', 'RESULTS', 'LOADING'].includes(screen) && (
+      {!['AUTH', 'ADMIN', 'PROFILE', 'PRACTICE', 'RESULTS', 'LOADING', 'NOTE_GENERATOR', 'STUDY_CHAT'].includes(screen) && (
         <>
           {showMoreMenu && (
             <>
