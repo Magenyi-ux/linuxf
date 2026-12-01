@@ -1045,7 +1045,9 @@ const AppShell: React.FC = () => {
         )}
 
         {screen === 'NOTE_GENERATOR' && (
-          <StudyNoteGenerator onBack={resetApp} onSignIn={() => setScreen('AUTH')} />
+          <div className="min-h-[calc(100dvh-5rem)] pb-8">
+            <StudyNoteGenerator onBack={resetApp} onSignIn={() => setScreen('AUTH')} />
+          </div>
         )}
 
         {screen === 'AUTH' && (
