@@ -1089,7 +1089,7 @@ const AppShell: React.FC = () => {
         </>
       )}
 
-      {/* Library Modal */
+      {/* Library Modal */}
       {showLibrary && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 p-0 backdrop-blur-md animate-fade-in sm:p-6" onClick={(e) => { if(e.target === e.currentTarget) setShowLibrary(false); }}>
             <div className={`${offlineStudySurface ? 'offline-dark-surface bg-slate-900 border-slate-800' : 'bg-[#fafafa] border-white'} rounded-none sm:rounded-2xl w-full h-[100dvh] sm:h-auto max-w-xl max-h-[100dvh] sm:max-h-[85vh] flex flex-col shadow-[0_0_50px_rgba(0,0,0,0.1)] overflow-hidden animate-scale-in border`}>
