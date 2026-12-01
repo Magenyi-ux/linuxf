@@ -727,20 +727,6 @@ const AppShell: React.FC = () => {
               </div>
             </section>
 
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
-              <div className="flex items-start gap-3">
-                <div className="rounded-xl bg-primary-50 p-3 text-primary-700"><BookOpen className="h-5 w-5" /></div>
-                <div className="min-w-0 flex-1">
-                  <h2 className="font-bold text-slate-900">Today's focus</h2>
-                  <p className="mt-1 text-sm leading-relaxed text-slate-500">Build confidence through consistent practice. Download question packs once, then study offline whenever you need them.</p>
-                  <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold text-slate-600">
-                    <span className="rounded-full bg-slate-100 px-3 py-1.5">{Object.keys(books).length} saved packs</span>
-                    <span className="rounded-full bg-slate-100 px-3 py-1.5">{cloudProgress.attempted} questions attempted</span>
-                  </div>
-                </div>
-              </div>
-            </section>
-
             <section>
               <div className="mb-3 flex items-end justify-between gap-3">
                 <div><h2 className="text-lg font-extrabold text-slate-900">Quick start</h2><p className="mt-1 text-sm text-slate-500">Jump straight into your next study session.</p></div>
@@ -763,18 +749,6 @@ const AppShell: React.FC = () => {
 
             <FailureRoom userId={supabaseUser?.id} books={books} compact onRetry={handleRetryFailedQuestion} />
 
-            <section>
-              <div className="mb-3"><h2 className="text-lg font-extrabold text-slate-900">Choose your stream</h2><p className="mt-1 text-sm text-slate-500">Find the question packs for your subjects.</p></div>
-              <div className="grid gap-3 sm:grid-cols-3">
-                {STREAMS.map(stream => (
-                  <button key={stream.id} onClick={() => { setSelectedStream(stream.id); setScreen('EXAM_SELECT'); }} className="group rounded-2xl border border-slate-200 bg-white p-5 text-left transition hover:border-primary-300 hover:shadow-md">
-                    <div className={`mb-4 flex h-11 w-11 items-center justify-center rounded-xl ${stream.color} text-white`}><stream.icon className="h-5 w-5" /></div>
-                    <h3 className="font-bold text-slate-900">{stream.label}</h3>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-500">{stream.description}</p>
-                  </button>
-                ))}
-              </div>
-            </section>
           </div>
         )}
 
