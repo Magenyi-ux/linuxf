@@ -26,7 +26,7 @@
 }
 
 /* Offline study appearance */
-.offline-dark-surface { color-scheme: dark; }
+.offline-dark-surface { color-scheme: dark; background-color: #111713; color: #F5F7F4; }
 .offline-dark-surface .bg-white { background-color: #171D19 !important; }
 .offline-dark-surface .bg-gray-50, .offline-dark-surface .bg-gray-50\/50 { background-color: #202923 !important; }
 .offline-dark-surface .bg-gray-100 { background-color: #29332C !important; }
