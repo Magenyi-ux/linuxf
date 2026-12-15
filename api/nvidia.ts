@@ -354,7 +354,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
           || response.status === 410
           || response.status === 429
           || response.status >= 500
-          || (response.status === 400 && /model|endpoint|not available|unsupported/i.test(providerText));
+          // NVIDIA may return HTTP 400 when a hosted model function is degraded
+          // or cannot be invoked. Treat that as model availability and try the
+          // next configured model instead of failing the student request.
+          || (response.status === 400 && /model|endpoint|not available|unsupported|degraded|cannot be invoked|function id/i.test(providerText));
 
         console.error("NVIDIA NIM model request failed:", {
           model,
