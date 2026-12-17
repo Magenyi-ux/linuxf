@@ -24,8 +24,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .bg-primary-600, .bg-primary-700, .bg-brand-600, .bg-brand-700 {
   background-color: var(--examply-strong) !important;
 }
-.hover\\:bg-primary-700:hover, .hover\\:bg-primary-600:hover,
-.hover\\:bg-brand-700:hover, .hover\\:bg-brand-600:hover {
+[class~="hover:bg-primary-700"]:hover, [class~="hover:bg-primary-600"]:hover,
+[class~="hover:bg-brand-700"]:hover, [class~="hover:bg-brand-600"]:hover {
   background-color: #333 !important;
 }
 .text-primary-900, .text-primary-800, .text-primary-700, .text-primary-600,
@@ -42,7 +42,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 }
 .shadow-lg, .shadow-xl, .shadow-2xl { --tw-shadow: 0 8px 24px -18px rgb(0 0 0 / .2); }
 .rounded-3xl { border-radius: 1rem; }
-.rounded-\\[2rem\\] { border-radius: 1rem; }
+[class~="rounded-[2rem]"] { border-radius: 1rem; }
 
 /* Consistent control sizing without changing action handlers. */
 button:not(:disabled) { cursor: pointer; }
@@ -137,3 +137,12 @@ section[class~="fixed"][class~="inset-0"][class~="z-50"] form > p {
   .deep-dive-markdown { font-size: 1rem; line-height: 1.75; }
   .deep-dive-markdown table { max-width: 100%; }
 }
+
+
+/* Decorative sparkle artwork adds noise but does not convey an action. */
+.lucide-sparkles { display: none !important; }
+
+/* Keep the note generator focused and comfortable to read on wide screens. */
+section[class*="max-w-5xl"] { width: min(100%, 72rem); margin-inline: auto; }
+section[class*="max-w-5xl"] form,
+section[class*="max-w-5xl"] article { box-shadow: none !important; }
