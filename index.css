@@ -264,3 +264,39 @@ body { background-color: var(--spherelearn-bg); }
 .offline-dark-surface .bg-slate-900 { background-color: #111713 !important; }
 .offline-dark-surface .bg-slate-900.text-white,
 .offline-dark-surface .bg-brand-900.text-white { color: #F5F7F4 !important; }
+
+
+/* Responsive PWA foundation: fit phone, tablet, desktop, and changing mobile browser viewports. */
+html {
+  width: 100%;
+  min-height: 100%;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+body {
+  width: 100%;
+  min-width: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0;
+  overflow-x: clip;
+}
+#root {
+  width: 100%;
+  min-width: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+*, *::before, *::after { box-sizing: border-box; }
+img, video, canvas, svg { max-width: 100%; }
+input, textarea, select, button { max-width: 100%; }
+table { max-width: 100%; }
+@supports (height: 100svh) {
+  .pwa-viewport-height { min-height: 100svh; }
+}
+@media (max-width: 640px) {
+  input, textarea, select { font-size: max(16px, 1em); }
+  .deep-dive-markdown img,
+  .deep-dive-markdown video,
+  .deep-dive-markdown canvas { height: auto; }
+}
