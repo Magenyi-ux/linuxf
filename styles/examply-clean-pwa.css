@@ -1,0 +1,139 @@
+/* Examply clean PWA layer — neutral, content-first, responsive. */
+:root {
+  color-scheme: light;
+  --examply-bg: #f7f7f7;
+  --examply-surface: #ffffff;
+  --examply-subtle: #f1f1f1;
+  --examply-border: #e2e2e2;
+  --examply-text: #171717;
+  --examply-muted: #666666;
+  --examply-strong: #111111;
+}
+html, body, #root { width: 100%; min-width: 0; }
+body { background: var(--examply-bg); color: var(--examply-text); }
+#root { min-height: 100vh; min-height: 100dvh; }
+button, input, select, textarea { font: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: 2px solid #555;
+  outline-offset: 2px;
+}
+::selection { background: #d9d9d9; color: #111; }
+
+/* Replace loud accent fills and decorative colored surfaces with a restrained neutral palette. */
+.bg-primary-600, .bg-primary-700, .bg-brand-600, .bg-brand-700 {
+  background-color: var(--examply-strong) !important;
+}
+.hover\\:bg-primary-700:hover, .hover\\:bg-primary-600:hover,
+.hover\\:bg-brand-700:hover, .hover\\:bg-brand-600:hover {
+  background-color: #333 !important;
+}
+.text-primary-900, .text-primary-800, .text-primary-700, .text-primary-600,
+.text-primary-500, .text-brand-900, .text-brand-800, .text-brand-700,
+.text-brand-600, .text-brand-500 {
+  color: #303030 !important;
+}
+.bg-primary-50, .bg-primary-100, .bg-brand-50, .bg-brand-100 {
+  background-color: #f1f1f1 !important;
+}
+.border-primary-50, .border-primary-100, .border-primary-200,
+.border-primary-300, .border-brand-100, .border-brand-200 {
+  border-color: #dedede !important;
+}
+.shadow-lg, .shadow-xl, .shadow-2xl { --tw-shadow: 0 8px 24px -18px rgb(0 0 0 / .2); }
+.rounded-3xl { border-radius: 1rem; }
+.rounded-\\[2rem\\] { border-radius: 1rem; }
+
+/* Consistent control sizing without changing action handlers. */
+button:not(:disabled) { cursor: pointer; }
+button, input, textarea, select { min-width: 0; }
+input, textarea, select {
+  border-color: #dedede;
+}
+button[class*="bg-primary-600"],
+button[class*="bg-brand-900"] {
+  box-shadow: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+/* Full-screen Study Chat: keep the reading area dominant and controls quiet. */
+section[class~="fixed"][class~="inset-0"][class~="z-50"] {
+  background: #fff !important;
+  color: #171717;
+}
+section[class~="fixed"][class~="inset-0"][class~="z-50"] > header {
+  gap: .5rem;
+  padding: .55rem .75rem;
+  border-color: #e8e8e8;
+  background: #fff;
+  backdrop-filter: none;
+}
+section[class~="fixed"][class~="inset-0"][class~="z-50"] > header > div[class*="h-10"][class*="w-10"] {
+  display: none;
+}
+section[class~="fixed"][class~="inset-0"][class~="z-50"] > header button {
+  min-height: 2.5rem;
+  border-radius: .65rem;
+  box-shadow: none;
+}
+section[class~="fixed"][class~="inset-0"][class~="z-50"] > header button:first-child {
+  padding: .5rem;
+}
+section[class~="fixed"][class~="inset-0"][class~="z-50"] > div[class*="border-b"] {
+  border-color: #ededed;
+}
+section[class~="fixed"][class~="inset-0"][class~="z-50"] [class*="bg-primary-50"] {
+  background: #f2f2f2 !important;
+}
+section[class~="fixed"][class~="inset-0"][class~="z-50"] .study-chat-markdown {
+  max-width: 78ch;
+  margin-right: auto;
+  font-size: clamp(1rem, 1.6vw, 1.125rem);
+  line-height: 1.8;
+}
+section[class~="fixed"][class~="inset-0"][class~="z-50"] .study-chat-markdown h1,
+section[class~="fixed"][class~="inset-0"][class~="z-50"] .study-chat-markdown h2,
+section[class~="fixed"][class~="inset-0"][class~="z-50"] .study-chat-markdown h3 {
+  color: #171717;
+  letter-spacing: -.02em;
+}
+section[class~="fixed"][class~="inset-0"][class~="z-50"] form {
+  border-top: 1px solid #e8e8e8;
+  padding-top: .65rem;
+  background: #fff;
+}
+section[class~="fixed"][class~="inset-0"][class~="z-50"] form > div[class*="rounded-"] {
+  border-radius: 1rem;
+  box-shadow: none;
+}
+section[class~="fixed"][class~="inset-0"][class~="z-50"] form > p {
+  color: #737373;
+}
+
+/* Notes and reading surfaces use the same restrained system. */
+[role="dialog"][aria-labelledby="study-notes-title"] {
+  background: #fff;
+  color: #171717;
+}
+[role="dialog"][aria-labelledby="study-notes-title"] main { background: #f8f8f8; }
+[role="dialog"][aria-labelledby="study-notes-title"] button { box-shadow: none; }
+[role="dialog"][aria-labelledby="study-notes-title"] .bg-primary-50 {
+  background: #f0f0f0 !important;
+}
+.deep-dive-markdown { overflow-wrap: anywhere; }
+.deep-dive-markdown h1, .deep-dive-markdown h2, .deep-dive-markdown h3, .deep-dive-markdown h4 {
+  color: #171717;
+  letter-spacing: -.02em;
+}
+.deep-dive-markdown a { color: #333; }
+.deep-dive-markdown blockquote { border-left-color: #aaa; color: #555; }
+
+/* Responsive layout safety: no fixed-width children should force horizontal scrolling. */
+@media (max-width: 640px) {
+  #root { overflow-x: clip; }
+  main, section, article, form, header, nav, aside { min-width: 0; }
+  .deep-dive-markdown { font-size: 1rem; line-height: 1.75; }
+  .deep-dive-markdown table { max-width: 100%; }
+}
