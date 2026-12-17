@@ -1,6 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import './index.css';
+import './styles/examply-clean-pwa.css';
 import 'katex/dist/katex.min.css';
 import { initPostHog } from './services/posthogClient';
 import { AuthGate } from './components/AuthGate';
