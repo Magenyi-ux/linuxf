@@ -21,7 +21,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 ::selection { background: #d9d9d9; color: #111; }
 
 /* Replace loud accent fills and decorative colored surfaces with a restrained neutral palette. */
-.bg-primary-600, .bg-primary-700, .bg-brand-600, .bg-brand-700 {
+.bg-primary-600, .bg-primary-700, .bg-primary-800, .bg-brand-600, .bg-brand-700, .bg-brand-800, .bg-brand-900 {
   background-color: var(--examply-strong) !important;
 }
 [class~="hover:bg-primary-700"]:hover, [class~="hover:bg-primary-600"]:hover,
@@ -146,3 +146,8 @@ section[class~="fixed"][class~="inset-0"][class~="z-50"] form > p {
 section[class*="max-w-5xl"] { width: min(100%, 72rem); margin-inline: auto; }
 section[class*="max-w-5xl"] form,
 section[class*="max-w-5xl"] article { box-shadow: none !important; }
+
+/* Neutralize decorative legacy accent colors without changing alert/status semantics. */
+.text-indigo-500, .text-blue-600, .text-emerald-600 { color: #404040 !important; }
+.bg-indigo-50, .bg-blue-50, .bg-emerald-50 { background-color: #f4f4f4 !important; }
+.border-indigo-100, .border-blue-100, .border-emerald-100 { border-color: #e4e4e4 !important; }
