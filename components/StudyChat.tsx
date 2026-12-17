@@ -260,7 +260,7 @@ export const StudyChat: React.FC<StudyChatProps> = ({ onBack, onSignIn }) => {
   };
 
   return (
-    <section className="relative mx-auto flex h-[calc(100dvh-4rem)] min-h-[30rem] w-full max-w-5xl flex-col overflow-hidden bg-white sm:h-[calc(100dvh-2rem)]">
+    <section className="fixed inset-0 z-50 mx-0 flex h-[100dvh] min-h-0 w-screen max-w-none flex-col overflow-hidden bg-white">
       <header className="z-10 flex shrink-0 items-center gap-3 border-b border-slate-100 bg-white/95 px-3 py-3 backdrop-blur sm:px-5">
         <button type="button" onClick={onBack} aria-label="Back to home" className="rounded-xl p-2 text-slate-500 transition hover:bg-slate-100"><ArrowLeft className="h-5 w-5" /></button>
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary-50 text-primary-700"><MessageCircle className="h-5 w-5" /></div>
@@ -286,7 +286,7 @@ export const StudyChat: React.FC<StudyChatProps> = ({ onBack, onSignIn }) => {
       </aside>}
 
       {saveNotice && <p role="status" className="shrink-0 border-b border-amber-100 bg-amber-50 px-4 py-2 text-xs text-amber-800 sm:px-5">{saveNotice}</p>}
-      <div ref={scrollRef} className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain bg-white px-3 py-5 sm:px-8 sm:py-7" aria-live="polite">
+      <div ref={scrollRef} className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain bg-white px-4 py-5 sm:px-8 sm:py-7 lg:px-12" aria-live="polite">
         {messages.length === 0 && <div className="mx-auto flex min-h-full max-w-lg flex-col items-center justify-center py-8 text-center">
           <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-3xl border border-slate-200 bg-white text-primary-700 shadow-sm"><BookOpenText className="h-8 w-8" /></div>
           <h2 className="text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">What are you learning today?</h2>
@@ -296,10 +296,10 @@ export const StudyChat: React.FC<StudyChatProps> = ({ onBack, onSignIn }) => {
           </div>
         </div>}
         {messages.map((message, index) => <article key={index} className={'flex ' + (message.role === 'user' ? 'justify-end' : 'justify-start')}>
-          <div className={'min-w-0 px-0 py-2 ' + (message.role === 'user' ? 'max-w-[90%] rounded-3xl rounded-br-lg bg-slate-100 px-4 py-3 text-slate-900 sm:max-w-[82%] sm:px-5' : 'w-full max-w-[96%] bg-transparent text-slate-800 sm:max-w-[92%]')}>
+          <div className={'min-w-0 px-0 py-2 ' + (message.role === 'user' ? 'max-w-[90%] rounded-3xl rounded-br-lg bg-slate-100 px-4 py-3 text-slate-900 sm:max-w-[82%] sm:px-5' : 'w-full max-w-none rounded-2xl bg-slate-50 px-4 py-4 text-slate-800 sm:px-6 sm:py-5')}>
             <p className={'mb-2 text-[10px] font-extrabold uppercase tracking-wider ' + (message.role === 'user' ? 'text-slate-500' : 'text-slate-500')}>{message.role === 'user' ? 'You' : 'Examply AI'}</p>
             {message.images?.length ? <div className="mb-3 flex flex-wrap gap-2">{message.images.map((src, imageIndex) => <img key={imageIndex} src={src} alt={`Attachment ${imageIndex + 1}`} className="max-h-64 max-w-full rounded-xl border border-slate-200 object-contain" loading="lazy" />)}</div> : null}
-            {message.role === 'user' ? <p className="whitespace-pre-wrap break-words text-sm leading-6">{message.content}</p> : <div className="deep-dive-markdown min-w-0 break-words text-sm leading-7"><StudyRichContent content={message.content || (sending ? 'Thinking through your question…' : '')} /></div>}
+            {message.role === 'user' ? <p className="whitespace-pre-wrap break-words text-base leading-7 sm:text-lg sm:leading-8">{message.content}</p> : <div className="deep-dive-markdown study-chat-markdown min-w-0 break-words text-base leading-8 sm:text-lg sm:leading-8"><StudyRichContent content={message.content || (sending ? 'Thinking through your question…' : '')} /></div>}
           </div>
         </article>)}
         {sending && messages[messages.length - 1]?.role !== 'assistant' && <div className="flex items-center gap-2 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" /> Thinking through your question…</div>}
@@ -330,7 +330,7 @@ export const StudyChat: React.FC<StudyChatProps> = ({ onBack, onSignIn }) => {
         <input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp" multiple className="hidden" aria-label="Attach images" onChange={event => { const files = Array.from(event.target.files ?? []).filter(file => file.type.startsWith('image/')).slice(0, 3 - pendingImages.length); const tooLarge = files.find(file => file.size > 12 * 1024 * 1024); if (tooLarge) { setError('Each image must be smaller than 12 MB.'); event.target.value = ''; return; } setPendingImages(current => [...current, ...files].slice(0, 3).map((file, index) => index < current.length ? current[index] : { file, preview: URL.createObjectURL(file) })); if (files.length) setOcrTextOnly(false); event.target.value = ''; }} />
         <div className="flex items-end gap-2 rounded-[1.75rem] border border-slate-200 bg-white p-2 shadow-sm transition focus-within:border-slate-400 focus-within:shadow-md">
           <button type="button" disabled={sending || pendingImages.length >= 3 || !user} onClick={() => imageInputRef.current?.click()} aria-label="Attach a picture" title="Attach a picture" className="mb-0.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-600 transition hover:bg-slate-200 disabled:opacity-40"><ImagePlus className="h-5 w-5" /></button>
-          <textarea value={input} onChange={event => setInput(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} rows={1} maxLength={2000} placeholder={user ? 'Ask a question or attach a picture…' : 'Sign in to start chatting…'} aria-label="Your message" className="max-h-36 min-h-11 flex-1 resize-none bg-transparent px-2 py-3 text-sm leading-5 text-slate-800 outline-none placeholder:text-slate-400" />
+          <textarea value={input} onChange={event => setInput(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} rows={1} maxLength={2000} placeholder={user ? 'Ask a question or attach a picture…' : 'Sign in to start chatting…'} aria-label="Your message" className="max-h-40 min-h-11 flex-1 resize-none bg-transparent px-2 py-3 text-base leading-6 text-slate-800 outline-none placeholder:text-slate-400" />
           <button type="submit" disabled={sending || ocrBusy || (!input.trim() && (ocrTextOnly || pendingImages.length === 0)) || !user} aria-label="Send message" className="mb-0.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-900 text-white shadow-sm transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"><Send className="h-4 w-4" /></button>
         </div>
         <p className="mt-2 flex items-center justify-center gap-1 text-center text-[10px] text-slate-400"><Sparkles className="h-3 w-3 shrink-0" /> AI can make mistakes. Verify important facts with trusted study materials.</p>
