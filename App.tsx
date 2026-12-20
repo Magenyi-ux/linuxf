@@ -457,21 +457,39 @@ const AppShell: React.FC = () => {
       ).slice(0, 6)
     : [];
 
-  const handleStart = (bookId: string) => {
-     if (books[bookId]) {
-         const book = books[bookId];
-         // Increment global usage for admin tracking
-         const globalUsage = JSON.parse(localStorage.getItem('waExamPrep_global_usage') || '{}');
-         const bookTitle = `${book.examType} ${book.subject} ${book.year}`;
-         globalUsage[bookTitle] = (globalUsage[bookTitle] || 0) + 1;
-         localStorage.setItem('waExamPrep_global_usage', JSON.stringify(globalUsage));
+  const handleStart = async (bookId: string) => {
+     const savedBook = books[bookId];
+     if (!savedBook) return;
 
-         trackEvent('feature_used', { name: 'practice_start', examType: book.examType, subject: book.subject, year: book.year });
+     const previousScreen = screen;
+     setScreen('LOADING');
+     try {
+       // Refresh saved packs through the UnifiedQuestions v2 loader. Its encrypted
+       // IndexedDB cache keeps this working offline after the v2 pack has been saved.
+       const questionCount = savedBook.examType === ExamType.JAMB && savedBook.subject === Subject.ENGLISH ? 60 : 50;
+       const result = await fetchExamQuestions(savedBook.examType, savedBook.subject, savedBook.year, questionCount);
+       const book: Book = {
+         ...savedBook,
+         questions: result.questions,
+         sources: result.sources,
+       };
+       saveBook(book);
 
-         setQuestions(book.questions);
-         setCurrentSources(books[bookId].sources || []);
-         setActiveBookId(bookId);
-         setScreen('PRACTICE');
+       // Increment global usage for admin tracking.
+       const globalUsage = JSON.parse(localStorage.getItem('waExamPrep_global_usage') || '{}');
+       const bookTitle = `${book.examType} ${book.subject} ${book.year}`;
+       globalUsage[bookTitle] = (globalUsage[bookTitle] || 0) + 1;
+       localStorage.setItem('waExamPrep_global_usage', JSON.stringify(globalUsage));
+
+       trackEvent('feature_used', { name: 'practice_start', examType: book.examType, subject: book.subject, year: book.year });
+       setQuestions(book.questions);
+       setCurrentSources(book.sources || []);
+       setActiveBookId(bookId);
+       setScreen('PRACTICE');
+     } catch (error) {
+       console.error('Could not refresh saved pack from UnifiedQuestions v2:', error);
+       setScreen(previousScreen);
+       alert('Could not update this saved pack from UnifiedQuestions v2. Connect once to download the new pack, then it will be available offline.');
      }
   };
 
