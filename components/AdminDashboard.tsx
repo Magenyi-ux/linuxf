@@ -15,6 +15,7 @@ import {
   Power,
   SlidersHorizontal,
   Mail,
+  Trash2,
 } from 'lucide-react';
 import type { UserProfile } from '../types';
 import { AdminEmailCampaigns } from './AdminEmailCampaigns';
@@ -65,6 +66,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
   const [featureControls, setFeatureControls] = useState<Record<string, boolean>>({ chatbot: true, 'deep-dive': true });
   const [premiumUserIds, setPremiumUserIds] = useState<string[]>([]);
   const [entitlementBusy, setEntitlementBusy] = useState<string | null>(null);
+  const [cacheResetBusy, setCacheResetBusy] = useState(false);
+  const [cacheResetStatus, setCacheResetStatus] = useState('');
 
   const isAdmin = authProfile?.role?.toUpperCase() === 'ADMIN';
 
@@ -130,6 +133,32 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
     });
   }, [roleFilter, userSearch, users]);
 
+  const resetQuestionCachesGlobally = async () => {
+    if (!isAdmin || cacheResetBusy) return;
+    const confirmed = window.confirm('Force every updated Examply client to delete downloaded question packs and download the current UnifiedQuestions bank on its next question load? Learning progress and account data will not be deleted.');
+    if (!confirmed) return;
+    setCacheResetBusy(true);
+    setCacheResetStatus('');
+    setError('');
+    try {
+      const { data, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      const accessToken = data.session?.access_token;
+      if (!accessToken) throw new Error('Please sign in again before using this admin control.');
+      const response = await fetch('/api/question-bank/cache-control', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer ' + accessToken, Accept: 'application/json' },
+        cache: 'no-store',
+      });
+      const result = await response.json() as { epoch?: number; error?: string };
+      if (!response.ok) throw new Error(result.error || 'The global cache reset could not be scheduled.');
+      setCacheResetStatus('Global reset scheduled (epoch ' + result.epoch + '). Clients will clear question caches the next time they load questions.');
+    } catch (resetError) {
+      setError(resetError instanceof Error ? resetError.message : 'The global question cache reset failed.');
+    } finally {
+      setCacheResetBusy(false);
+    }
+  };
   const updateEmergencySwitch = async (enabled: boolean) => {
     if (!authUser) return;
     setError('');
@@ -268,6 +297,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
                 <div><h2 className="text-lg font-black text-gray-900">Emergency kill switch</h2><p className="mt-1 max-w-xl text-sm text-gray-500">Disables premium AI feature access server-side for non-admin users. Admin accounts remain available for recovery.</p></div>
               </div>
               <button onClick={() => void updateEmergencySwitch(!emergencyEnabled)} className={`shrink-0 rounded-xl px-4 py-3 text-sm font-black ${emergencyEnabled ? 'bg-emerald-100 text-emerald-800' : 'bg-red-600 text-white'}`}>{emergencyEnabled ? 'SYSTEM ENABLED · TURN OFF' : 'EMERGENCY STOP ACTIVE · TURN ON'}</button>
+            </div>
+          </section>
+          <section className="rounded-[28px] border border-amber-200 bg-amber-50/40 p-6 shadow-sm">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3">
+                <div className="rounded-2xl bg-amber-100 p-3 text-amber-800"><Trash2 className="h-5 w-5" /></div>
+                <div>
+                  <h2 className="text-lg font-black text-gray-900">Global question-cache reset</h2>
+                  <p className="mt-1 max-w-xl text-sm text-gray-600">Admin-only control. Forces updated PWA and Android clients to discard downloaded question packs and fetch the current UnifiedQuestions bank. It does not delete accounts, attempts, or learning progress.</p>
+                  {cacheResetStatus && <p className="mt-3 text-sm font-semibold text-emerald-700">{cacheResetStatus}</p>}
+                </div>
+              </div>
+              <button disabled={cacheResetBusy} onClick={() => void resetQuestionCachesGlobally()} className="shrink-0 rounded-xl bg-amber-700 px-4 py-3 text-sm font-black text-white disabled:opacity-50">
+                {cacheResetBusy ? 'Resetting…' : 'Force cache refresh'}
+              </button>
             </div>
           </section>
           <section className="rounded-[28px] border border-gray-100 bg-white p-6 shadow-sm">
