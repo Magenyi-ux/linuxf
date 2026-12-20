@@ -1,10 +1,11 @@
 /**
- * One-time cache migration for the UnifiedQuestions v2 cutover.
- * This intentionally removes local question-pack caches and the cached manifest,
- * so updated clients must download the current catalogue and packs again.
+ * One-time local migration plus server-controlled global cache invalidation.
+ * The admin-only API increments its epoch; every client clears its downloaded
+ * question packs the next time it tries to load questions.
  */
 const RESET_KEY = "examply-question-cache-reset-v2-2026-12-20";
 const QUESTION_DB = "examply-unified-question-bank-v2";
+const CACHE_CONTROL_URL = "/api/question-bank/cache-control";
 const RETIRED_CACHE_NAMES = [
   "examply-question-bank-v1",
   "examply-unified-question-manifest-v2",
@@ -22,10 +23,28 @@ const deleteDatabase = (name: string): Promise<void> =>
     request.onblocked = () => reject(new Error(`Question cache reset is waiting for another open tab: ${name}`));
   });
 
+const getRemoteEpoch = async (): Promise<string | null> => {
+  try {
+    const response = await fetch(CACHE_CONTROL_URL, {
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    });
+    if (!response.ok) return null;
+    const payload = await response.json() as { epoch?: unknown };
+    return Number.isSafeInteger(payload.epoch) && Number(payload.epoch) > 0
+      ? `epoch:${Number(payload.epoch)}`
+      : null;
+  } catch {
+    return null;
+  }
+};
+
 export const ensureQuestionCacheReset = async (): Promise<void> => {
   if (typeof window === "undefined") return;
   try {
-    if (window.localStorage.getItem(RESET_KEY) === "done") return;
+    const remoteEpoch = await getRemoteEpoch();
+    const targetMarker = remoteEpoch ?? RESET_KEY;
+    if (window.localStorage.getItem(RESET_KEY) === targetMarker) return;
 
     if (typeof caches !== "undefined") {
       const existing = await caches.keys();
@@ -35,7 +54,7 @@ export const ensureQuestionCacheReset = async (): Promise<void> => {
     }
 
     await deleteDatabase(QUESTION_DB);
-    window.localStorage.setItem(RESET_KEY, "done");
+    window.localStorage.setItem(RESET_KEY, targetMarker);
   } catch (error) {
     // Do not mark the reset complete on failure; retry on the next question load.
     console.warn("UnifiedQuestions cache migration did not finish; it will retry.", error);
