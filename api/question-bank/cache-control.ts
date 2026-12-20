@@ -1,5 +1,3 @@
-import { timingSafeEqual } from "node:crypto";
-
 type ApiRequest = { method?: string; headers: Record<string, string | string[] | undefined> };
 type ApiResponse = {
   status(code: number): ApiResponse;
