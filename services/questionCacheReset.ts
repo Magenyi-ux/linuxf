@@ -31,7 +31,7 @@ const getRemoteEpoch = async (): Promise<string | null> => {
     });
     if (!response.ok) return null;
     const payload = await response.json() as { epoch?: unknown };
-    return Number.isSafeInteger(payload.epoch) && Number(payload.epoch) > 0
+    return typeof payload.epoch === "number" && Number.isSafeInteger(payload.epoch) && payload.epoch > 0
       ? `epoch:${Number(payload.epoch)}`
       : null;
   } catch {
