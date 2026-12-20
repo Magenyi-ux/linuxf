@@ -63,8 +63,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   try {
     if (req.method === "GET") {
       const raw = await kvCommand<string | number | null>(kvUrl, kvToken, ["GET", KV_KEY]);
-      const epoch = Number(raw ?? 1);
-      return res.status(200).json({ epoch: Number.isSafeInteger(epoch) && epoch > 0 ? epoch : 1 });
+      const epoch = Number(raw ?? 0);
+      return res.status(200).json({ epoch: Number.isSafeInteger(epoch) && epoch >= 0 ? epoch : 0 });
     }
 
     const header = req.headers.authorization;
