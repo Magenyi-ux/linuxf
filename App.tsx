@@ -58,18 +58,19 @@ const SUBJECTS_BY_STREAM: Record<StreamType, Subject[]> = {
     Subject.ENGLISH, Subject.MATHEMATICS, 
     Subject.PHYSICS, Subject.CHEMISTRY, Subject.BIOLOGY, 
     Subject.FURTHER_MATHS, Subject.AGRIC_SCIENCE, Subject.GEOGRAPHY,
-    Subject.ECONOMICS
+    Subject.ECONOMICS, Subject.COMPUTER_STUDIES, Subject.DIGITAL_TECHNOLOGIES,
+    Subject.FOODS_NUTRITION, Subject.TECHNICAL_DRAWING
   ],
   ARTS: [
     Subject.ENGLISH, Subject.MATHEMATICS,
     Subject.LITERATURE, Subject.GOVERNMENT, Subject.HISTORY, 
     Subject.CIVIC_EDUCATION, Subject.CRS, Subject.IRS, 
-    Subject.FRENCH, Subject.ARABIC, Subject.GEOGRAPHY
+    Subject.FRENCH, Subject.ARABIC, Subject.GEOGRAPHY, Subject.VISUAL_ART
   ],
   COMMERCIAL: [
     Subject.ENGLISH, Subject.MATHEMATICS,
     Subject.ECONOMICS, Subject.COMMERCE, Subject.GOVERNMENT,
-    Subject.CRS, Subject.IRS
+    Subject.CRS, Subject.IRS, Subject.FINANCIAL_ACCOUNTING, Subject.MARKETING
   ]
 };
 
@@ -443,7 +444,7 @@ const AppShell: React.FC = () => {
     }
   };
 
-  const years = Array.from({ length: 12 }, (_, i) => (2026 - i).toString());
+  const years = Array.from({ length: 16 }, (_, i) => (2026 - i).toString());
 
   const allSubjectsWithExams = Object.values(ExamType).flatMap(exam =>
     Object.values(Subject).map(subject => ({ exam, subject }))

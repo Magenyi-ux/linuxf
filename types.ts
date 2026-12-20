@@ -31,7 +31,14 @@ export enum Subject {
   CRS = 'CRS',
   IRS = 'IRS',
   FRENCH = 'French',
-  ARABIC = 'Arabic'
+  ARABIC = 'Arabic',
+  COMPUTER_STUDIES = 'Computer Studies',
+  DIGITAL_TECHNOLOGIES = 'Digital Technologies',
+  FINANCIAL_ACCOUNTING = 'Financial Accounting',
+  FOODS_NUTRITION = 'Foods and Nutrition',
+  MARKETING = 'Marketing',
+  TECHNICAL_DRAWING = 'Technical Drawing',
+  VISUAL_ART = 'Visual Art'
 }
 
 export interface Question {
