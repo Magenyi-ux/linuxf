@@ -293,12 +293,23 @@ const transformQuestions = (data: UnifiedQuestion[], subject: Subject): Question
  * licensed UnifiedQuestions v2 subject/year packs. The source data is
  * labelled practice material and is not represented as verified official papers.
  */
+const retireLegacyQuestionCache = async (): Promise<void> => {
+  if (typeof caches === "undefined") return;
+  try {
+    // This cache belonged to services/localQuestions.ts and must never be read again.
+    await caches.delete("examply-question-bank-v1");
+  } catch (error) {
+    console.warn("Could not clear the retired legacy question cache.", error);
+  }
+};
+
 export const getQuestionsFromIcnApi = async (
   _examType: ExamType,
   subject: Subject,
   year: string,
   count = 10
 ): Promise<{ questions: Question[]; sources: string[] } | null> => {
+  await retireLegacyQuestionCache();
   const manifest = await getManifest();
   if (!manifest) return null;
 
