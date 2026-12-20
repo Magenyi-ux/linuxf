@@ -1,6 +1,7 @@
 import { ExamType, Subject, Question } from "../types";
 import { getQuestionsFromIcnApi } from "./icnQuestionApi";
 import { attachSupabaseExplanations } from "./explanationService";
+import { ensureQuestionCacheReset } from "./questionCacheReset";
 
 export const fetchExamQuestions = async (
   examType: ExamType,
@@ -8,6 +9,8 @@ export const fetchExamQuestions = async (
   year: string,
   count: number = 10
 ): Promise<{ questions: Question[], sources: string[] }> => {
+  // Clear stale browser question packs once after the UnifiedQuestions cutover.
+  await ensureQuestionCacheReset();
   const localQuestions = await getQuestionsFromIcnApi(examType, subject, year, count);
 
   if (localQuestions && localQuestions.questions.length > 0) {
