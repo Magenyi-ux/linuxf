@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { MathMarkdown } from './MathMarkdown';
 import {
   CartesianGrid, Line, LineChart, Bar, BarChart, ResponsiveContainer,
@@ -95,14 +95,46 @@ function MoleculeCard({ spec }: { spec: MoleculeSpec }) {
   );
 }
 
+
+type ImageSearchSpec = { query: string; title?: string };
+type CommonsImage = { title: string; url: string; description: string; page: string };
+function EducationalImageSearch({ spec }: { spec: ImageSearchSpec }) {
+  const [images, setImages] = useState<CommonsImage[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    const query = typeof spec.query === 'string' ? spec.query.trim().slice(0, 120) : '';
+    if (!query) { setLoading(false); return; }
+    const params = new URLSearchParams({ action: 'query', format: 'json', origin: '*', generator: 'search', gsrsearch: query + ' filetype:bitmap', gsrnamespace: '6', gsrlimit: '4', prop: 'imageinfo', iiprop: 'url|extmetadata', iiurlwidth: '640' });
+    fetch('https://commons.wikimedia.org/w/api.php?' + params.toString())
+      .then(response => { if (!response.ok) throw new Error('Image search failed'); return response.json(); })
+      .then(data => {
+        const pages = Object.values(data?.query?.pages || {}) as any[];
+        const results = pages.map(page => {
+          const info = page.imageinfo?.[0]; const meta = info?.extmetadata || {};
+          const clean = (value: any) => typeof value?.value === 'string' ? value.value.replace(/<[^>]*>/g, '').slice(0, 240) : '';
+          return { title: String(page.title || '').replace(/^File:/, ''), url: info?.thumburl || info?.url || '', description: clean(meta.ImageDescription) || clean(meta.ObjectName), page: info?.descriptionurl || '' };
+        }).filter(item => item.url && item.page);
+        if (!cancelled) setImages(results);
+      })
+      .catch(() => { if (!cancelled) setFailed(true); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [spec.query]);
+  if (loading) return <div className="my-3 rounded-xl border border-slate-200 p-3 text-sm text-slate-500">Finding educational images…</div>;
+  if (!images.length) return <div className="my-3 rounded-xl border border-slate-200 p-3 text-sm text-slate-500">{failed ? 'Images could not be loaded. Check your connection and try again.' : 'No suitable images were found for this topic.'}</div>;
+  return <figure className="my-4 rounded-2xl border border-slate-200 bg-white p-3 sm:p-4"><figcaption className="mb-3 text-sm font-semibold text-slate-800">{spec.title || 'Visual guide: ' + spec.query}</figcaption><div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{images.map(item => <a key={item.page} href={item.page} target="_blank" rel="noreferrer" className="group min-w-0 overflow-hidden rounded-xl border border-slate-200"><img src={item.url} alt={item.description || item.title} loading="lazy" referrerPolicy="no-referrer" className="h-44 w-full bg-slate-50 object-contain" /><span className="block p-2 text-xs text-slate-600 group-hover:text-blue-700">{item.description || item.title}<span className="mt-1 block text-[10px] text-slate-400">Wikimedia Commons · open source page</span></span></a>)}</div></figure>;
+}
+
 /** Renders safe, explicitly structured visual blocks alongside standard Markdown and KaTeX. */
 export const StudyRichContent: React.FC<{ content: string }> = ({ content }) => {
-  const blockPattern = /```examply-(chart|molecule)\s*\n([\s\S]*?)\n```/g;
-  const pieces: Array<{ kind: 'markdown' | 'chart' | 'molecule'; value: string }> = [];
+  const blockPattern = /```examply-(chart|molecule|images)\s*\n([\s\S]*?)\n```/g;
+  const pieces: Array<{ kind: 'markdown' | 'chart' | 'molecule' | 'images'; value: string }> = [];
   let lastIndex = 0; let match: RegExpExecArray | null;
   while ((match = blockPattern.exec(content)) !== null) {
     if (match.index > lastIndex) pieces.push({ kind: 'markdown', value: content.slice(lastIndex, match.index) });
-    pieces.push({ kind: match[1] as 'chart' | 'molecule', value: match[2] });
+    pieces.push({ kind: match[1] as 'chart' | 'molecule' | 'images', value: match[2] });
     lastIndex = match.index + match[0].length;
   }
   if (lastIndex < content.length) pieces.push({ kind: 'markdown', value: content.slice(lastIndex) });
@@ -113,6 +145,7 @@ export const StudyRichContent: React.FC<{ content: string }> = ({ content }) => 
         const spec = parseJson<ChartSpec>(piece.value);
         return spec && (spec.type === 'line' || spec.type === 'bar') ? <ChartCard key={index} spec={spec} /> : <pre key={index} className="overflow-x-auto rounded-xl bg-slate-100 p-3 text-xs">{piece.value}</pre>;
       }
+      if (piece.kind === 'images') { const spec = parseJson<ImageSearchSpec>(piece.value); return spec && typeof spec.query === 'string' ? <EducationalImageSearch key={index} spec={spec} /> : null; }
       if (piece.kind === 'molecule') {
         const spec = parseJson<MoleculeSpec>(piece.value);
         return spec ? <MoleculeCard key={index} spec={spec} /> : <pre key={index} className="overflow-x-auto rounded-xl bg-slate-100 p-3 text-xs">{piece.value}</pre>;
