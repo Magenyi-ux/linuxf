@@ -280,6 +280,8 @@ const transformQuestions = (data: UnifiedQuestion[], subject: Subject): Question
     return [{
       id: item.sourceId ?? `unified-v2-${normalizeSubject(String(subject)).replace(/\s+/g, "-")}-${index}`,
       text: questionText,
+      topic: text(item.topic) || undefined,
+      subtopic: text(item.subtopic) || undefined,
       imageUrl: text(item.imageAsset) || undefined,
       imageAlt: "Question illustration",
       options,
@@ -316,24 +318,30 @@ export const getQuestionsFromIcnApi = async (
   const entries = getCandidateEntries(manifest, subject, year);
   if (entries.length === 0) return null;
 
-  const selectedEntries = year === "Random"
-    ? [entries[Math.floor(Math.random() * entries.length)]]
-    : entries;
+  // "Random" means draw across the subject's complete practice bank, not one
+  // randomly selected year. Some year packs are topic-skewed (for example,
+  // the 2026 Mathematics pack is heavily Financial Mathematics), so loading
+  // only one pack can make the whole subject look like a single topic.
+  const selectedEntries = entries;
   const sets = await Promise.all(selectedEntries.map(readQuestionSet));
   const allQuestions = sets.flatMap((set) => set ?? []);
   const normalized = transformQuestions(allQuestions, subject);
   if (normalized.length === 0) return null;
 
-  const questions = normalized
-    .sort(() => Math.random() - 0.5)
-    .slice(0, Math.max(1, count));
+  // Fisher-Yates avoids the biased ordering produced by sort(Math.random).
+  const shuffled = [...normalized];
+  for (let i = shuffled.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  const questions = shuffled.slice(0, Math.max(1, count));
 
   return {
     questions,
     sources: [
       "SphereLearn UnifiedQuestions v2",
       `Licensed practice bank: ${manifest.bankVersion}`,
-      `Subject/year pack: ${subjectForManifest(subject)} · ${year === "Random" ? selectedEntries[0].examYear : year}`,
+      `Subject/year pack: ${subjectForManifest(subject)} · ${year === "Random" ? `mixed years ${Math.min(...selectedEntries.map((entry) => entry.examYear))}–${Math.max(...selectedEntries.map((entry) => entry.examYear))}` : year}`,
       "Practice material; not verified official past papers",
     ],
   };
