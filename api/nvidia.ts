@@ -314,9 +314,24 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   const models = lastUserImages.length ? [visionModel] : configuredModels;
   let lastProviderStatus = 502;
   let lastProviderError = "Unable to reach AI provider";
+  // Bound the whole provider phase so slow models cannot consume the request
+  // budget before fallback models get a chance to answer.
+  const providerDeadline = Date.now() + 42_000;
 
   for (let index = 0; index < models.length; index += 1) {
     const model = models[index];
+    const remainingMs = providerDeadline - Date.now();
+    if (remainingMs < 1_000) {
+      lastProviderError = "AI provider fallback time budget exhausted";
+      console.error("NVIDIA NIM fallback budget exhausted", {
+        modelsAttempted: index,
+        elapsedMs: 42_000 - Math.max(0, remainingMs),
+      });
+      break;
+    }
+    const modelTimeoutMs = mode === "study-note" ? 18_000 : 15_000;
+    const timeoutMs = Math.min(modelTimeoutMs, remainingMs);
+    const attemptStartedAt = Date.now();
 
     try {
       const response = await fetch(NVIDIA_URL, {
@@ -344,7 +359,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             chat_template_kwargs: { clear_thinking: true },
           } : {}),
         }),
-        signal: AbortSignal.timeout(mode === "study-note" ? 45000 : mode === "deep-dive" ? 35000 : 45000),
+        signal: AbortSignal.timeout(timeoutMs),
       });
 
       const providerText = response.ok && wantsStream ? "" : await response.text();
@@ -363,6 +378,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
         console.error("NVIDIA NIM model request failed:", {
           model,
+          elapsedMs: Date.now() - attemptStartedAt,
           status: response.status,
           willTryFallback: canFailOver && index < models.length - 1,
           detail: providerText.slice(0, 300),
@@ -515,8 +531,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         : "Unable to reach AI provider";
       console.error("NVIDIA NIM model request error:", {
         model,
+        elapsedMs: Date.now() - attemptStartedAt,
+        timeoutMs,
         message: error instanceof Error ? error.message : "Unknown error",
-        willTryFallback: index < models.length - 1,
+        willTryFallback: index < models.length - 1 && Date.now() < providerDeadline,
       });
       if (index < models.length - 1) continue;
     }
