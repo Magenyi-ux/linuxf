@@ -16,6 +16,7 @@ create table if not exists public.feature_controls (
   updated_by uuid references auth.users(id) on delete set null
 );
 insert into public.feature_controls(feature_key, enabled) values
+  ('online-ai', true),
   ('chatbot', true),
   ('deep-dive', true)
 on conflict (feature_key) do nothing;
