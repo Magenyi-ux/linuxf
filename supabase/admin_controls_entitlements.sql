@@ -30,6 +30,14 @@ create table if not exists public.user_entitlements (
   updated_by uuid references auth.users(id) on delete set null
 );
 
+create table if not exists public.user_ai_controls (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  ai_enabled boolean not null default true,
+  note text,
+  updated_at timestamptz not null default now(),
+  updated_by uuid references auth.users(id) on delete set null
+);
+
 create table if not exists public.lifetime_question_usage (
   user_id uuid not null references auth.users(id) on delete cascade,
   question_id text not null check (char_length(question_id) between 1 and 200),
@@ -42,6 +50,7 @@ create index if not exists lifetime_question_usage_user_idx
 alter table public.app_control_settings enable row level security;
 alter table public.feature_controls enable row level security;
 alter table public.user_entitlements enable row level security;
+alter table public.user_ai_controls enable row level security;
 alter table public.lifetime_question_usage enable row level security;
 
 -- Only admins can inspect or change operational controls and entitlement records.
@@ -63,11 +72,17 @@ create policy "entitlements_admin_all" on public.user_entitlements
   using (exists (select 1 from public.profiles p where p.id = auth.uid() and upper(p.role) = 'ADMIN'))
   with check (exists (select 1 from public.profiles p where p.id = auth.uid() and upper(p.role) = 'ADMIN'));
 
+drop policy if exists "user_ai_controls_admin_all" on public.user_ai_controls;
+create policy "user_ai_controls_admin_all" on public.user_ai_controls
+  for all to authenticated
+  using (exists (select 1 from public.profiles p where p.id = auth.uid() and upper(p.role) = 'ADMIN'))
+  with check (exists (select 1 from public.profiles p where p.id = auth.uid() and upper(p.role) = 'ADMIN'));
+
 drop policy if exists "question_usage_select_own" on public.lifetime_question_usage;
 create policy "question_usage_select_own" on public.lifetime_question_usage
   for select to authenticated using (auth.uid() = user_id);
 
-grant select, insert, update, delete on public.app_control_settings, public.feature_controls, public.user_entitlements to authenticated;
+grant select, insert, update, delete on public.app_control_settings, public.feature_controls, public.user_entitlements, public.user_ai_controls to authenticated;
 grant select on public.lifetime_question_usage to authenticated;
 
 create or replace function public.check_feature_access(p_feature text)
@@ -83,6 +98,10 @@ declare
 begin
   if auth.uid() is null then return false; end if;
   select upper(role) into v_role from public.profiles where id = auth.uid();
+  -- Account-level AI block overrides premium entitlement for non-admins.
+  if coalesce(v_role, '') <> 'ADMIN' and exists (
+    select 1 from public.user_ai_controls where user_id = auth.uid() and ai_enabled = false
+  ) then return false; end if;
   select coalesce(emergency_enabled, false) into v_enabled
     from public.app_control_settings where singleton = true;
   -- Keep admin AI access available during emergency shutdown for recovery and diagnosis.
