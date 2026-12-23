@@ -89,6 +89,9 @@ begin
   if coalesce(v_enabled, false) = false and coalesce(v_role, '') <> 'ADMIN' then return false; end if;
   select enabled into v_enabled from public.feature_controls where feature_key = p_feature;
   if coalesce(v_enabled, false) = false then return false; end if;
+  -- This is a global kill switch, not a premium entitlement check. The endpoint
+  -- separately checks chatbot/deep-dive access after confirming this flag.
+  if p_feature = 'online-ai' then return true; end if;
   if v_role = 'ADMIN' then return true; end if;
   select (premium_enabled and (expires_at is null or expires_at > now()))
     into v_premium from public.user_entitlements where user_id = auth.uid();
