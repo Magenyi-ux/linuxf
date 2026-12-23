@@ -33,10 +33,13 @@ create table if not exists public.user_entitlements (
 create table if not exists public.user_ai_controls (
   user_id uuid primary key references auth.users(id) on delete cascade,
   ai_enabled boolean not null default true,
+  access_granted_at timestamptz,
   note text,
   updated_at timestamptz not null default now(),
   updated_by uuid references auth.users(id) on delete set null
 );
+alter table public.user_ai_controls
+  add column if not exists access_granted_at timestamptz;
 
 create table if not exists public.lifetime_question_usage (
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -169,3 +172,45 @@ end;
 $$;
 revoke all on function public.record_distinct_question(text) from public;
 grant execute on function public.record_distinct_question(text) to authenticated;
+
+
+-- Admin-only account listing joins auth.users for email and signup date without exposing auth.users directly.
+create or replace function public.admin_list_user_ai_access()
+returns table (
+  id uuid,
+  display_name text,
+  role text,
+  email text,
+  created_at timestamptz,
+  ai_enabled boolean,
+  access_granted_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+begin
+  if auth.uid() is null or not exists (
+    select 1 from public.profiles p
+    where p.id = auth.uid() and upper(p.role) = 'ADMIN'
+  ) then
+    raise exception 'Administrator access required' using errcode = '42501';
+  end if;
+
+  return query
+    select p.id,
+           p.display_name::text,
+           p.role::text,
+           u.email::text,
+           u.created_at,
+           coalesce(c.ai_enabled, true),
+           c.access_granted_at
+    from public.profiles p
+    join auth.users u on u.id = p.id
+    left join public.user_ai_controls c on c.user_id = p.id
+    order by p.display_name nulls last, u.created_at desc
+    limit 1000;
+end;
+$$;
+revoke all on function public.admin_list_user_ai_access() from public;
+grant execute on function public.admin_list_user_ai_access() to authenticated;
