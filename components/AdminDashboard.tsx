@@ -64,6 +64,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
   const [emergencyEnabled, setEmergencyEnabled] = useState(true);
   const [featureControls, setFeatureControls] = useState<Record<string, boolean>>({ 'online-ai': true, chatbot: true, 'deep-dive': true });
   const [premiumUserIds, setPremiumUserIds] = useState<string[]>([]);
+  const [aiBlockedUserIds, setAiBlockedUserIds] = useState<string[]>([]);
+  const [aiBlockBusy, setAiBlockBusy] = useState<string | null>(null);
   const [entitlementBusy, setEntitlementBusy] = useState<string | null>(null);
 
   const isAdmin = authProfile?.role?.toUpperCase() === 'ADMIN';
@@ -87,14 +89,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
       setUsers((profileResult.data || []) as AdminUserRow[]);
 
       // Controls/entitlements are loaded separately so a missing migration does not hide the core admin dashboard.
-      const [globalResult, featureResult, entitlementResult] = await Promise.all([
+      const [globalResult, featureResult, entitlementResult, accountAiResult] = await Promise.all([
         supabase.from('app_control_settings').select('emergency_enabled').eq('singleton', true).maybeSingle(),
         supabase.from('feature_controls').select('feature_key,enabled'),
         supabase.from('user_entitlements').select('user_id,premium_enabled,expires_at'),
+        supabase.from('user_ai_controls').select('user_id,ai_enabled'),
       ]);
       if (!globalResult.error && globalResult.data) setEmergencyEnabled(Boolean(globalResult.data.emergency_enabled));
       if (!featureResult.error && featureResult.data) {
         setFeatureControls(Object.fromEntries(featureResult.data.map((item: { feature_key: string; enabled: boolean }) => [item.feature_key, item.enabled])));
+      }
+      if (!accountAiResult.error && accountAiResult.data) {
+        setAiBlockedUserIds(accountAiResult.data.filter((item: { user_id: string; ai_enabled: boolean }) => !item.ai_enabled).map((item: { user_id: string }) => item.user_id));
       }
       if (!entitlementResult.error && entitlementResult.data) {
         setPremiumUserIds(entitlementResult.data.filter((item: { user_id: string; premium_enabled: boolean; expires_at: string | null }) => item.premium_enabled && (!item.expires_at || new Date(item.expires_at).getTime() > Date.now())).map((item: { user_id: string }) => item.user_id));
@@ -144,6 +150,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
     const { error: updateError } = await supabase.from('feature_controls').update({ enabled, updated_at: new Date().toISOString(), updated_by: authUser.id }).eq('feature_key', feature);
     if (updateError) { setError(`Could not update ${feature}. Apply the admin controls migration and retry.`); return; }
     setFeatureControls(current => ({ ...current, [feature]: enabled }));
+  };
+
+  const toggleAccountAi = async (user: AdminUserRow) => {
+    setAiBlockBusy(user.id);
+    setError('');
+    const block = !aiBlockedUserIds.includes(user.id);
+    const { error: updateError } = await supabase.from('user_ai_controls').upsert({
+      user_id: user.id,
+      ai_enabled: !block,
+      note: block ? 'Blocked by admin portal' : 'Unblocked by admin portal',
+      updated_at: new Date().toISOString(),
+      updated_by: authUser?.id ?? null,
+    }, { onConflict: 'user_id' });
+    if (updateError) {
+      setError('Could not update this account AI access. Apply the updated admin controls migration and check admin permissions.');
+    } else {
+      setAiBlockedUserIds(current => block ? [...current, user.id] : current.filter(id => id !== user.id));
+    }
+    setAiBlockBusy(null);
   };
 
   const togglePremium = async (user: AdminUserRow) => {
@@ -280,6 +305,29 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
                   <button onClick={() => void updateFeatureSwitch(feature, !featureControls[feature])} className={`rounded-xl px-4 py-2 text-xs font-black ${featureControls[feature] ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-200 text-gray-700'}`}>{featureControls[feature] ? 'ENABLED' : 'DISABLED'}</button>
                 </div>
               ))}
+            </div>
+          </section>
+          <section className="rounded-[28px] border border-red-100 bg-white p-6 shadow-sm">
+            <h2 className="text-lg font-black text-gray-900">Block or restore AI for specific accounts</h2>
+            <p className="mb-4 mt-1 text-sm text-gray-500">This overrides premium access for the selected student only. Other accounts are unaffected. Administrators remain exempt so they can recover access.</p>
+            <div className="mb-4 flex items-center gap-2 rounded-xl bg-gray-50 px-3 py-2">
+              <Search className="h-4 w-4 text-gray-400" />
+              <input value={userSearch} onChange={event => setUserSearch(event.target.value)} placeholder="Search name or account ID…" className="w-full bg-transparent text-sm outline-none" />
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[520px] text-left text-sm">
+                <thead><tr className="border-b border-gray-100 text-[10px] uppercase tracking-widest text-gray-400"><th className="px-3 py-3">Student</th><th className="px-3 py-3">Account ID</th><th className="px-3 py-3">AI access</th><th className="px-3 py-3">Action</th></tr></thead>
+                <tbody>{filteredUsers.filter(user => roleLabel(user.role) !== 'ADMIN').map(user => {
+                  const blocked = aiBlockedUserIds.includes(user.id);
+                  return <tr key={user.id} className="border-b border-gray-50">
+                    <td className="px-3 py-3 font-bold text-gray-800">{user.display_name || 'Student'}</td>
+                    <td className="px-3 py-3 font-mono text-xs text-gray-500">{formatId(user.id)}</td>
+                    <td className="px-3 py-3"><span className={blocked ? 'rounded-full bg-red-50 px-2 py-1 text-xs font-bold text-red-700' : 'rounded-full bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700'}>{blocked ? 'BLOCKED' : 'ENABLED'}</span></td>
+                    <td className="px-3 py-3"><button disabled={aiBlockBusy === user.id} onClick={() => void toggleAccountAi(user)} className={blocked ? 'rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 disabled:opacity-50' : 'rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-700 disabled:opacity-50'}>{aiBlockBusy === user.id ? 'Saving…' : blocked ? 'Restore AI' : 'Block AI'}</button></td>
+                  </tr>;
+                })}</tbody>
+              </table>
+              {filteredUsers.filter(user => roleLabel(user.role) !== 'ADMIN').length === 0 && <p className="py-5 text-center text-sm text-gray-400">No student accounts match this search.</p>}
             </div>
           </section>
           <section className="rounded-[28px] border border-gray-100 bg-white p-6 shadow-sm">
