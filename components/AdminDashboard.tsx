@@ -323,7 +323,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
                   const blocked = aiBlockedUserIds.includes(user.id);
                   return <tr key={user.id} className="border-b border-gray-50">
                     <td className="px-3 py-3"><div className="font-bold text-gray-800">{user.display_name || 'Student'}</div><div className="mt-1 text-xs text-gray-500">{user.email || 'No email available'}</div></td>
-                    <td className="px-3 py-3 font-mono text-xs text-gray-500" title={user.id}>{formatId(user.id)}</td>
+                    <td className="px-3 py-3 font-mono text-[11px] text-gray-500 break-all" title={user.id}>{user.id}</td>
                     <td className="px-3 py-3"><span className={blocked ? 'rounded-full bg-red-50 px-2 py-1 text-xs font-bold text-red-700' : 'rounded-full bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700'}>{blocked ? 'BLOCKED' : 'ENABLED'}</span></td>
                     <td className="px-3 py-3 text-xs text-gray-500">{user.access_granted_at ? new Date(user.access_granted_at).toLocaleDateString() : 'Default access'}</td>
                     <td className="px-3 py-3"><button disabled={aiBlockBusy === user.id} onClick={() => void toggleAccountAi(user)} className={blocked ? 'rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 disabled:opacity-50' : 'rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-700 disabled:opacity-50'}>{aiBlockBusy === user.id ? 'Saving…' : blocked ? 'Restore AI' : 'Block AI'}</button></td>
@@ -444,7 +444,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
                   <tr key={user.id}>
                     <td className="px-3 py-4 font-bold text-gray-900">{user.display_name || 'Unnamed user'}</td>
                     <td className="px-3 py-4 text-xs text-gray-600">{user.email || '—'}</td>
-                    <td className="px-3 py-4 text-xs font-mono text-gray-500" title={user.id}>{formatId(user.id)}</td>
+                    <td className="px-3 py-4 text-xs font-mono text-gray-500 break-all" title={user.id}>{user.id}</td>
                     <td className="px-3 py-4 text-xs text-gray-600">{user.created_at ? new Date(user.created_at).toLocaleDateString() : '—'}</td>
                     <td className="px-3 py-4"><span className={`inline-flex px-2.5 py-1 rounded-lg border text-[10px] font-black ${roleClasses(user.role)}`}>{roleLabel(user.role)}</span></td>
                   </tr>
