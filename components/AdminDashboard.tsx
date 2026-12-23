@@ -36,6 +36,10 @@ type AdminUserRow = {
   id: string;
   display_name: string | null;
   role: string | null;
+  email: string | null;
+  created_at: string | null;
+  ai_enabled: boolean;
+  access_granted_at: string | null;
 };
 
 const roleLabel = (role: string | null | undefined): string =>
@@ -77,11 +81,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
     try {
       const [summary, profileResult] = await Promise.all([
         fetchAdminReferralCodeSummary(),
-        supabase
-          .from('profiles')
-          .select('id, display_name, role')
-          .order('display_name', { ascending: true })
-          .limit(1000),
+        supabase.rpc('admin_list_user_ai_access'),
       ]);
 
       if (profileResult.error) throw profileResult.error;
@@ -131,6 +131,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
       const matchesRole = roleFilter === 'ALL' || roleLabel(user.role) === roleFilter;
       const matchesQuery = !query
         || (user.display_name || '').toLowerCase().includes(query)
+        || (user.email || '').toLowerCase().includes(query)
         || user.id.toLowerCase().includes(query);
       return matchesRole && matchesQuery;
     });
@@ -159,6 +160,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
     const { error: updateError } = await supabase.from('user_ai_controls').upsert({
       user_id: user.id,
       ai_enabled: !block,
+      ...(block ? {} : { access_granted_at: new Date().toISOString() }),
       note: block ? 'Blocked by admin portal' : 'Unblocked by admin portal',
       updated_at: new Date().toISOString(),
       updated_by: authUser?.id ?? null,
@@ -312,17 +314,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
             <p className="mb-4 mt-1 text-sm text-gray-500">This overrides premium access for the selected student only. Other accounts are unaffected. Administrators remain exempt so they can recover access.</p>
             <div className="mb-4 flex items-center gap-2 rounded-xl bg-gray-50 px-3 py-2">
               <Search className="h-4 w-4 text-gray-400" />
-              <input value={userSearch} onChange={event => setUserSearch(event.target.value)} placeholder="Search name or account ID…" className="w-full bg-transparent text-sm outline-none" />
+              <input value={userSearch} onChange={event => setUserSearch(event.target.value)} placeholder="Search email, name or user ID…" className="w-full bg-transparent text-sm outline-none" />
             </div>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[520px] text-left text-sm">
-                <thead><tr className="border-b border-gray-100 text-[10px] uppercase tracking-widest text-gray-400"><th className="px-3 py-3">Student</th><th className="px-3 py-3">Account ID</th><th className="px-3 py-3">AI access</th><th className="px-3 py-3">Action</th></tr></thead>
+                <thead><tr className="border-b border-gray-100 text-[10px] uppercase tracking-widest text-gray-400"><th className="px-3 py-3">Student / email</th><th className="px-3 py-3">User ID</th><th className="px-3 py-3">AI access</th><th className="px-3 py-3">Access granted</th><th className="px-3 py-3">Action</th></tr></thead>
                 <tbody>{filteredUsers.filter(user => roleLabel(user.role) !== 'ADMIN').map(user => {
                   const blocked = aiBlockedUserIds.includes(user.id);
                   return <tr key={user.id} className="border-b border-gray-50">
-                    <td className="px-3 py-3 font-bold text-gray-800">{user.display_name || 'Student'}</td>
-                    <td className="px-3 py-3 font-mono text-xs text-gray-500">{formatId(user.id)}</td>
+                    <td className="px-3 py-3"><div className="font-bold text-gray-800">{user.display_name || 'Student'}</div><div className="mt-1 text-xs text-gray-500">{user.email || 'No email available'}</div></td>
+                    <td className="px-3 py-3 font-mono text-xs text-gray-500" title={user.id}>{formatId(user.id)}</td>
                     <td className="px-3 py-3"><span className={blocked ? 'rounded-full bg-red-50 px-2 py-1 text-xs font-bold text-red-700' : 'rounded-full bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700'}>{blocked ? 'BLOCKED' : 'ENABLED'}</span></td>
+                    <td className="px-3 py-3 text-xs text-gray-500">{user.access_granted_at ? new Date(user.access_granted_at).toLocaleDateString() : 'Default access'}</td>
                     <td className="px-3 py-3"><button disabled={aiBlockBusy === user.id} onClick={() => void toggleAccountAi(user)} className={blocked ? 'rounded-lg bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 disabled:opacity-50' : 'rounded-lg bg-red-50 px-3 py-2 text-xs font-bold text-red-700 disabled:opacity-50'}>{aiBlockBusy === user.id ? 'Saving…' : blocked ? 'Restore AI' : 'Block AI'}</button></td>
                   </tr>;
                 })}</tbody>
@@ -431,14 +434,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBack }) => {
             <table className="w-full text-left">
               <thead><tr className="border-b border-gray-100">
                 <th className="px-3 py-3 text-[10px] uppercase tracking-widest font-black text-gray-400">Student</th>
+                <th className="px-3 py-3 text-[10px] uppercase tracking-widest font-black text-gray-400">Email</th>
                 <th className="px-3 py-3 text-[10px] uppercase tracking-widest font-black text-gray-400">User ID</th>
+                <th className="px-3 py-3 text-[10px] uppercase tracking-widest font-black text-gray-400">Joined</th>
                 <th className="px-3 py-3 text-[10px] uppercase tracking-widest font-black text-gray-400">Role</th>
               </tr></thead>
               <tbody className="divide-y divide-gray-50">
                 {filteredUsers.map((user) => (
                   <tr key={user.id}>
                     <td className="px-3 py-4 font-bold text-gray-900">{user.display_name || 'Unnamed user'}</td>
-                    <td className="px-3 py-4 text-xs font-mono text-gray-500">{formatId(user.id)}</td>
+                    <td className="px-3 py-4 text-xs text-gray-600">{user.email || '—'}</td>
+                    <td className="px-3 py-4 text-xs font-mono text-gray-500" title={user.id}>{formatId(user.id)}</td>
+                    <td className="px-3 py-4 text-xs text-gray-600">{user.created_at ? new Date(user.created_at).toLocaleDateString() : '—'}</td>
                     <td className="px-3 py-4"><span className={`inline-flex px-2.5 py-1 rounded-lg border text-[10px] font-black ${roleClasses(user.role)}`}>{roleLabel(user.role)}</span></td>
                   </tr>
                 ))}
