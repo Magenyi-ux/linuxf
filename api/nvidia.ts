@@ -5,11 +5,11 @@ const NVIDIA_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
 // Keep this list aligned with NVIDIA's live API catalog. Override without a code change via
 // NVIDIA_NIM_MODELS="model-a,model-b,model-c" in Vercel Production.
 const DEFAULT_NVIDIA_MODELS = [
-  // Use models currently listed with free NVIDIA API endpoints. Keep the
-  // fastest compact model first and use two independent providers as fallbacks.
-  "nvidia/nemotron-3.5-bolt-e4b",
-  "minimaxai/minimax-m3.1-flash",
-  "z-ai/glm-5.3-flash",
+  // New candidate endpoints; hosted availability and latency must be verified
+  // with production credentials before treating any model as healthy.
+  "nvidia/nemotron-3.5-lightning-30b-a3b",
+  "thinkingmachines/inkling-2-mini",
+  "stepfun-ai/step-5-preview",
 ];
 const getNvidiaModels = () => {
   const configured = process.env.NVIDIA_NIM_MODELS
@@ -310,7 +310,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   // The default first model (Nemotron Bolt E4B) is text-only. Route image requests
   // to NVIDIA NIM's documented multimodal endpoint instead of sending images to a
   // text-only model. Allow a deployment-specific vision model override.
-  const visionModel = process.env.NVIDIA_NIM_VISION_MODEL?.trim() || "z-ai/glm-5.3-flash";
+  const visionModel = process.env.NVIDIA_NIM_VISION_MODEL?.trim() || "thinkingmachines/inkling-2-mini";
   const models = lastUserImages.length ? [visionModel] : configuredModels;
   let lastProviderStatus = 502;
   let lastProviderError = "Unable to reach AI provider";
