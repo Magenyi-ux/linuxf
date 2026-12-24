@@ -44,6 +44,10 @@ export enum Subject {
 export interface Question {
   id: string | number;
   text: string;
+  /** Curriculum topic supplied by the UnifiedQuestions dataset. */
+  topic?: string;
+  /** More specific topic label supplied by the UnifiedQuestions dataset. */
+  subtopic?: string;
   imageUrl?: string;
   imageAlt?: string;
   options: string[];
