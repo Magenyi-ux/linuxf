@@ -938,6 +938,7 @@ const AppShell: React.FC = () => {
                 onLogout={handleLogout}
                 onDeleteAccount={handleDeleteAccount}
                 onLogin={() => setScreen('AUTH')}
+                onOpenAdmin={() => setScreen('ADMIN')}
                 onUpdateSettings={(settings) => setUserProfile(prev => ({ ...prev, ...settings }))}
                 referralSummary={referralSummary}
             />
