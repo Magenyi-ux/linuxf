@@ -16,6 +16,7 @@ create table if not exists public.feature_controls (
   updated_by uuid references auth.users(id) on delete set null
 );
 insert into public.feature_controls(feature_key, enabled) values
+  ('online-ai', true),
   ('chatbot', true),
   ('deep-dive', true)
 on conflict (feature_key) do nothing;
@@ -29,6 +30,17 @@ create table if not exists public.user_entitlements (
   updated_by uuid references auth.users(id) on delete set null
 );
 
+create table if not exists public.user_ai_controls (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  ai_enabled boolean not null default true,
+  access_granted_at timestamptz,
+  note text,
+  updated_at timestamptz not null default now(),
+  updated_by uuid references auth.users(id) on delete set null
+);
+alter table public.user_ai_controls
+  add column if not exists access_granted_at timestamptz;
+
 create table if not exists public.lifetime_question_usage (
   user_id uuid not null references auth.users(id) on delete cascade,
   question_id text not null check (char_length(question_id) between 1 and 200),
@@ -41,6 +53,7 @@ create index if not exists lifetime_question_usage_user_idx
 alter table public.app_control_settings enable row level security;
 alter table public.feature_controls enable row level security;
 alter table public.user_entitlements enable row level security;
+alter table public.user_ai_controls enable row level security;
 alter table public.lifetime_question_usage enable row level security;
 
 -- Only admins can inspect or change operational controls and entitlement records.
@@ -62,11 +75,17 @@ create policy "entitlements_admin_all" on public.user_entitlements
   using (exists (select 1 from public.profiles p where p.id = auth.uid() and upper(p.role) = 'ADMIN'))
   with check (exists (select 1 from public.profiles p where p.id = auth.uid() and upper(p.role) = 'ADMIN'));
 
+drop policy if exists "user_ai_controls_admin_all" on public.user_ai_controls;
+create policy "user_ai_controls_admin_all" on public.user_ai_controls
+  for all to authenticated
+  using (exists (select 1 from public.profiles p where p.id = auth.uid() and upper(p.role) = 'ADMIN'))
+  with check (exists (select 1 from public.profiles p where p.id = auth.uid() and upper(p.role) = 'ADMIN'));
+
 drop policy if exists "question_usage_select_own" on public.lifetime_question_usage;
 create policy "question_usage_select_own" on public.lifetime_question_usage
   for select to authenticated using (auth.uid() = user_id);
 
-grant select, insert, update, delete on public.app_control_settings, public.feature_controls, public.user_entitlements to authenticated;
+grant select, insert, update, delete on public.app_control_settings, public.feature_controls, public.user_entitlements, public.user_ai_controls to authenticated;
 grant select on public.lifetime_question_usage to authenticated;
 
 create or replace function public.check_feature_access(p_feature text)
@@ -82,12 +101,19 @@ declare
 begin
   if auth.uid() is null then return false; end if;
   select upper(role) into v_role from public.profiles where id = auth.uid();
+  -- Account-level AI block overrides premium entitlement for non-admins.
+  if coalesce(v_role, '') <> 'ADMIN' and exists (
+    select 1 from public.user_ai_controls where user_id = auth.uid() and ai_enabled = false
+  ) then return false; end if;
   select coalesce(emergency_enabled, false) into v_enabled
     from public.app_control_settings where singleton = true;
   -- Keep admin AI access available during emergency shutdown for recovery and diagnosis.
   if coalesce(v_enabled, false) = false and coalesce(v_role, '') <> 'ADMIN' then return false; end if;
   select enabled into v_enabled from public.feature_controls where feature_key = p_feature;
   if coalesce(v_enabled, false) = false then return false; end if;
+  -- This is a global kill switch, not a premium entitlement check. The endpoint
+  -- separately checks chatbot/deep-dive access after confirming this flag.
+  if p_feature = 'online-ai' then return true; end if;
   if v_role = 'ADMIN' then return true; end if;
   select (premium_enabled and (expires_at is null or expires_at > now()))
     into v_premium from public.user_entitlements where user_id = auth.uid();
@@ -146,3 +172,45 @@ end;
 $$;
 revoke all on function public.record_distinct_question(text) from public;
 grant execute on function public.record_distinct_question(text) to authenticated;
+
+
+-- Admin-only account listing joins auth.users for email and signup date without exposing auth.users directly.
+create or replace function public.admin_list_user_ai_access()
+returns table (
+  id uuid,
+  display_name text,
+  role text,
+  email text,
+  created_at timestamptz,
+  ai_enabled boolean,
+  access_granted_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+begin
+  if auth.uid() is null or not exists (
+    select 1 from public.profiles p
+    where p.id = auth.uid() and upper(p.role) = 'ADMIN'
+  ) then
+    raise exception 'Administrator access required' using errcode = '42501';
+  end if;
+
+  return query
+    select p.id,
+           p.display_name::text,
+           p.role::text,
+           u.email::text,
+           u.created_at,
+           coalesce(c.ai_enabled, true),
+           c.access_granted_at
+    from public.profiles p
+    join auth.users u on u.id = p.id
+    left join public.user_ai_controls c on c.user_id = p.id
+    order by p.display_name nulls last, u.created_at desc
+    limit 1000;
+end;
+$$;
+revoke all on function public.admin_list_user_ai_access() from public;
+grant execute on function public.admin_list_user_ai_access() to authenticated;

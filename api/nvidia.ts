@@ -141,27 +141,37 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     return res.status(503).json({ error: "Access control is not configured" });
   }
   try {
-    const accessResponse = await fetch(`${supabaseUrl}/rest/v1/rpc/check_feature_access`, {
-      method: "POST",
-      headers: {
-        apikey: supabaseAnonKey,
-        Authorization: getAuthorization(req) ?? "",
-        "Content-Type": "application/json",
+    // Master online-AI blocker: administrators can switch off every online AI mode
+    // from the PWA admin portal without deploying new code.
+    const checks = [
+      { feature: "online-ai", error: "Online AI has been temporarily disabled by an administrator." },
+      {
+        feature: req.body?.mode === "deep-dive" ? "deep-dive" : "chatbot",
+        error: "Ask Professor and Deep Dive require an enabled feature and a premium plan.",
       },
-      body: JSON.stringify({ p_feature: req.body?.mode === "deep-dive" ? "deep-dive" : "chatbot" }),
-      signal: AbortSignal.timeout(8000),
-    });
-    if (!accessResponse.ok) {
-      console.error("Feature access check failed with status", accessResponse.status);
-      return res.status(503).json({ error: "Could not verify your plan. Please try again later." });
-    }
-    const hasAccess = await accessResponse.json();
-    if (hasAccess !== true) {
-      return res.status(403).json({ error: "Ask Professor and Deep Dive require a premium plan." });
+    ];
+    for (const check of checks) {
+      const accessResponse = await fetch(`${supabaseUrl}/rest/v1/rpc/check_feature_access`, {
+        method: "POST",
+        headers: {
+          apikey: supabaseAnonKey,
+          Authorization: getAuthorization(req) ?? "",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ p_feature: check.feature }),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!accessResponse.ok) {
+        console.error("Feature access check failed with status", accessResponse.status, "for", check.feature);
+        return res.status(503).json({ error: "Could not verify AI access. Please try again later." });
+      }
+      if (await accessResponse.json() !== true) {
+        return res.status(403).json({ error: check.error });
+      }
     }
   } catch (error) {
     console.error("Feature access verification failed:", error);
-    return res.status(503).json({ error: "Could not verify your plan. Please try again later." });
+    return res.status(503).json({ error: "Could not verify AI access. Please try again later." });
   }
 
   const apiKey = process.env.NVIDIA_NIM_API_KEY;
