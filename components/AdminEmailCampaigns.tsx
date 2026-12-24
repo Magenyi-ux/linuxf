@@ -1,9 +1,27 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { supabase } from '../services/supabaseClient';
 import { Mail, Send, RefreshCw, RotateCcw, AlertTriangle, CheckCircle2 } from 'lucide-react';
 
 type Campaign = { id: string; subject: string; status: string; total_recipients: number; sent_count: number; failed_count: number; created_at: string; };
-type StatusResponse = { campaign?: Campaign; done?: boolean; error?: string };
+type StatusResponse = { campaign?: Campaign; campaigns?: Campaign[]; done?: boolean; error?: string; missing?: string[]; message?: string };
+
+const getInvokeError = async (error: unknown): Promise<string> => {
+  if (error && typeof error === 'object' && 'context' in error) {
+    const context = (error as { context?: unknown }).context;
+    if (context instanceof Response) {
+      try {
+        const body = await context.clone().json();
+        if (typeof body?.error === 'string') {
+          const missing = Array.isArray(body.missing) ? ` Missing configuration: ${body.missing.join(', ')}.` : '';
+          return body.error + missing;
+        }
+      } catch {
+        // Keep the SDK's message when the response is not JSON.
+      }
+    }
+  }
+  return error instanceof Error ? error.message : 'Email service request failed. Please retry and check the function logs if it persists.';
+};
 
 export const AdminEmailCampaigns: React.FC = () => {
   const [subject, setSubject] = useState('');
@@ -18,20 +36,27 @@ export const AdminEmailCampaigns: React.FC = () => {
 
   const invoke = async (payload: Record<string, unknown>): Promise<StatusResponse> => {
     const { data, error: invokeError } = await supabase.functions.invoke('admin-bulk-email', { body: payload });
-    if (invokeError) throw new Error(invokeError.message || 'Email service request failed.');
-    if (data?.error) throw new Error(data.error);
+    if (invokeError) throw new Error(await getInvokeError(invokeError));
+    if (data?.error) {
+      const missing = Array.isArray(data.missing) ? ` Missing configuration: ${data.missing.join(', ')}.` : '';
+      throw new Error(data.error + missing);
+    }
     return data as StatusResponse;
   };
 
   const refreshHistory = useCallback(async () => {
-    // Campaign data is intentionally only readable through the admin-checked Edge Function.
     try {
       const data = await invoke({ action: 'list_campaigns' });
-      setHistory(Array.isArray((data as any).campaigns) ? (data as any).campaigns : []);
+      setHistory(Array.isArray(data.campaigns) ? data.campaigns : []);
+      setError('');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load campaign history.');
     }
   }, []);
+
+  useEffect(() => {
+    void refreshHistory();
+  }, [refreshHistory]);
 
   const createCampaign = async () => {
     setBusy(true); setError(''); setNotice(''); setConfirmSend(false);
@@ -58,7 +83,6 @@ export const AdminEmailCampaigns: React.FC = () => {
           rounds += 1;
           if (result.campaign) setCampaign(result.campaign);
         }
-        if (result.campaign) setCampaign(result.campaign);
         const finalStatus = await invoke({ action: 'campaign_status', campaign_id: campaignId });
         if (finalStatus.campaign) setCampaign(finalStatus.campaign);
         setNotice(result.done ? 'Campaign processing finished. Review sent and failed counts below.' : 'Processing paused after 100 batches. Press Continue sending to resume.');
@@ -79,7 +103,7 @@ export const AdminEmailCampaigns: React.FC = () => {
     <section className="rounded-[28px] border border-gray-100 bg-white p-6 shadow-sm">
       <div className="flex items-start gap-3 mb-5">
         <div className="rounded-2xl bg-primary-50 p-3 text-primary-700"><Mail className="h-5 w-5" /></div>
-        <div><h2 className="text-lg font-black text-gray-900">Email campaigns</h2><p className="mt-1 text-sm text-gray-500">Send an email to accounts registered in the shared Examply Supabase Auth project. Creating a campaign only prepares it; delivery starts after explicit confirmation.</p></div>
+        <div><h2 className="text-lg font-black text-gray-900">Email campaigns</h2><p className="mt-1 text-sm text-gray-500">Prepare a message, review the recipient count, then explicitly confirm delivery. Campaign history loads automatically.</p></div>
       </div>
       {error && <div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
       {notice && <div role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</div>}
@@ -101,7 +125,7 @@ export const AdminEmailCampaigns: React.FC = () => {
     </section>}
     <section className="rounded-[28px] border border-gray-100 bg-white p-6 shadow-sm">
       <div className="mb-4 flex items-center justify-between gap-3"><h3 className="text-lg font-black text-gray-900">Campaign history</h3><button onClick={()=>void refreshHistory()} className="text-sm font-bold text-primary-700">Refresh</button></div>
-      {history.length===0 ? <p className="text-sm text-gray-500">No campaign history loaded yet. Select Refresh history.</p> : <div className="space-y-2">{history.map(c=><button key={c.id} onClick={()=>{setCampaign(c);void loadStatus(c.id)}} className="w-full rounded-xl border border-gray-100 p-4 text-left hover:border-primary-200"><div className="flex flex-wrap items-center justify-between gap-2"><span className="font-bold text-gray-900">{c.subject}</span><span className="text-xs font-black uppercase text-gray-500">{c.status}</span></div><p className="mt-1 text-xs text-gray-500">{c.total_recipients} recipients · {c.sent_count} sent · {c.failed_count} failed · {new Date(c.created_at).toLocaleString()}</p></button>)}</div>}
+      {history.length===0 ? <p className="text-sm text-gray-500">No campaigns found, or history could not be loaded. Check the error above and use Refresh history.</p> : <div className="space-y-2">{history.map(c=><button key={c.id} onClick={()=>{setCampaign(c);setConfirmSend(false);void loadStatus(c.id)}} className="w-full rounded-xl border border-gray-100 p-4 text-left hover:border-primary-200"><div className="flex flex-wrap items-center justify-between gap-2"><span className="font-bold text-gray-900">{c.subject}</span><span className="text-xs font-black uppercase text-gray-500">{c.status}</span></div><p className="mt-1 text-xs text-gray-500">{c.total_recipients} recipients · {c.sent_count} sent · {c.failed_count} failed · {new Date(c.created_at).toLocaleString()}</p></button>)}</div>}
       <p className="mt-4 flex items-start gap-2 text-xs text-gray-500"><CheckCircle2 className="h-4 w-4 shrink-0"/>Use this for legitimate service updates and messages users expect. For promotional campaigns, honor consent and unsubscribe preferences.</p>
     </section>
   </div>;
