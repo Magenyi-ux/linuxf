@@ -2,7 +2,7 @@
 import React from 'react';
 import { UserProfile, Book } from '../types';
 import type { ReferralSummary } from '../services/referralService';
-import { Trophy, Flame, Target, BookOpen, Clock, Trash2, ArrowLeft, LogOut, Trash, LogIn, Mail, User, ArrowRight, Settings, MessageSquare } from 'lucide-react';
+import { Trophy, Flame, Target, BookOpen, Clock, Trash2, ArrowLeft, LogOut, Trash, LogIn, Mail, User, ArrowRight, Settings, MessageSquare, ShieldCheck } from 'lucide-react';
 
 interface ProfileProps {
   user: UserProfile;
@@ -13,6 +13,7 @@ interface ProfileProps {
   onLogout: () => void;
   onDeleteAccount: () => void;
   onLogin: () => void;
+  onOpenAdmin: () => void;
   onUpdateSettings: (settings: Partial<UserProfile>) => void;
   referralSummary?: ReferralSummary | null;
   cloudProgress?: {
@@ -32,6 +33,7 @@ export const Profile: React.FC<ProfileProps> = ({
   onLogout,
   onDeleteAccount,
   onLogin,
+  onOpenAdmin,
   onUpdateSettings,
   referralSummary,
   cloudProgress
@@ -189,6 +191,18 @@ export const Profile: React.FC<ProfileProps> = ({
                 </div>
 
                 <div className="space-y-3">
+                    {user.role?.toUpperCase() === 'ADMIN' && (
+                      <button
+                        onClick={onOpenAdmin}
+                        className="w-full flex items-center justify-between px-6 py-4 bg-primary-50 text-primary-700 rounded-2xl font-bold hover:bg-primary-100 transition-all group border border-primary-100"
+                      >
+                        <div className="flex items-center gap-3">
+                          <ShieldCheck className="w-5 h-5" />
+                          <span>Admin Dashboard</span>
+                        </div>
+                        <ArrowRight className="w-4 h-4 opacity-0 group-hover:opacity-100 transition-all" />
+                      </button>
+                    )}
                     <button
                         onClick={onLogout}
                         className="w-full flex items-center justify-between px-6 py-4 bg-gray-50 text-gray-600 rounded-2xl font-bold hover:bg-gray-100 transition-all group"
