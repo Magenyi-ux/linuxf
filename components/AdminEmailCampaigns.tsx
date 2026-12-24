@@ -70,12 +70,16 @@ export const AdminEmailCampaigns: React.FC = () => {
     finally { setBusy(false); }
   };
 
-  const processCampaign = async (campaignId: string, action: 'process_batch' | 'retry_failed') => {
+  const processCampaign = async (campaignId: string, action: 'process_batch' | 'retry_failed' | 'cancel_campaign') => {
     setBusy(true); setError(''); setNotice('');
     try {
       let result = await invoke({ action, campaign_id: campaignId });
       if (action === 'retry_failed') {
         setNotice('Failed recipients queued for retry. Delivery will start when you press Continue sending.');
+      } else if (action === 'cancel_campaign') {
+        if (result.campaign) setCampaign(result.campaign);
+        setConfirmSend(false);
+        setNotice('Campaign cancelled. Pending emails will not be sent.');
       } else {
         let rounds = 0;
         while (!result.done && rounds < 100) {
@@ -120,6 +124,7 @@ export const AdminEmailCampaigns: React.FC = () => {
       <div className="mt-5 flex flex-wrap gap-3">
         {!confirmSend ? <button disabled={busy || !campaign.total_recipients} onClick={()=>setConfirmSend(true)} className="inline-flex items-center gap-2 rounded-xl bg-primary-600 px-4 py-3 text-sm font-black text-white disabled:opacity-40"><Send className="h-4 w-4"/>Continue sending</button> : <div className="w-full rounded-2xl border border-amber-300 bg-amber-50 p-4"><p className="flex items-center gap-2 text-sm font-black text-amber-900"><AlertTriangle className="h-4 w-4"/>Confirm bulk email</p><p className="my-2 text-sm text-amber-900">This will send “{campaign.subject}” to up to {campaign.total_recipients} registered accounts. Confirm only if the recipients should receive this message.</p><div className="flex gap-2"><button disabled={busy} onClick={()=>void processCampaign(campaign.id,'process_batch')} className="rounded-xl bg-amber-700 px-4 py-2 text-sm font-black text-white">Confirm and send</button><button onClick={()=>setConfirmSend(false)} className="rounded-xl border border-amber-300 px-4 py-2 text-sm font-bold text-amber-900">Cancel</button></div></div>}
         <button disabled={busy} onClick={()=>void loadStatus(campaign.id)} className="rounded-xl border border-gray-200 px-4 py-3 text-sm font-bold text-gray-700">Refresh status</button>
+        {campaign.status === 'queued' && <button disabled={busy} onClick={()=>{ if (window.confirm('Cancel this queued campaign? Pending emails will not be sent.')) void processCampaign(campaign.id,'cancel_campaign'); }} className="inline-flex items-center gap-2 rounded-xl border border-red-200 px-4 py-3 text-sm font-bold text-red-700">Cancel queued campaign</button>}
         {campaign.failed_count > 0 && <button disabled={busy} onClick={()=>void processCampaign(campaign.id,'retry_failed')} className="inline-flex items-center gap-2 rounded-xl border border-red-200 px-4 py-3 text-sm font-bold text-red-700"><RotateCcw className="h-4 w-4"/>Queue failed for retry</button>}
       </div>
     </section>}
