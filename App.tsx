@@ -17,6 +17,7 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { enqueueAchievement, enqueueProgress } from './services/offlineQueue';
 import { deleteRemoteStudyPack, getRemoteAchievementKeys, getRemoteProgressTotals, getRemoteStudyPacks, syncUserData, upsertRemoteStudyPack } from './services/syncService';
 import { fetchExamQuestions } from './services/questionService';
+import { getStudyReturnSession, saveStudyReturnSession, clearStudyReturnSession, type StudyReturnSession } from './services/studyReturn';
 import { trackEvent } from './services/analytics';
 import { captureReferralKeyFromUrl, fetchMyReferralSummary, type ReferralSummary } from './services/referralService';
 import { 
@@ -77,6 +78,7 @@ const SUBJECTS_BY_STREAM: Record<StreamType, Subject[]> = {
 const AppShell: React.FC = () => {
   const { user: supabaseUser, profile: authProfile, loading: authLoading, signOut } = useAuth();
   const [screen, setScreen] = useState<ScreenState>('HOME');
+  const [resumeSession, setResumeSession] = useState<StudyReturnSession | null>(() => getStudyReturnSession());
   const [selectedExam, setSelectedExam] = useState<ExamType | null>(null);
   const [selectedStream, setSelectedStream] = useState<StreamType | null>(null);
   const [selectedSubject, setSelectedSubject] = useState<Subject | null>(null);
@@ -127,6 +129,14 @@ const AppShell: React.FC = () => {
     try { return localStorage.getItem('examply_install_help_dismissed') === 'true'; } catch { return false; }
   });
   const isIOSDevice = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+
+  useEffect(() => {
+    const syncResumeSession = (event: Event) => {
+      setResumeSession((event as CustomEvent<StudyReturnSession | null>).detail);
+    };
+    window.addEventListener('examply:study-return-updated', syncResumeSession);
+    return () => window.removeEventListener('examply:study-return-updated', syncResumeSession);
+  }, []);
 
   useEffect(() => {
     const handleBeforeInstallPrompt = (event: Event) => {
@@ -678,6 +688,23 @@ const AppShell: React.FC = () => {
               </h1>
               <p className="mt-1 text-sm text-brand-600">Pick up where you left off or start a focused session.</p>
             </section>
+
+            {resumeSession && (
+              <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 sm:p-5" aria-label="Resume your last study session">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">Study return · saved locally</p>
+                    <h2 className="mt-1 text-lg font-extrabold text-slate-900">Continue {String(resumeSession.subject)}</h2>
+                    <p className="mt-1 text-sm text-slate-600">{String(resumeSession.examType)} · {resumeSession.mode === 'TEST' ? 'Test mode' : 'Study mode'} · Question {resumeSession.currentIndex + 1} of {resumeSession.questions.length}</p>
+                    <p className="mt-1 text-xs text-slate-500">Updated {new Date(resumeSession.updatedAt).toLocaleString()}</p>
+                  </div>
+                  <div className="flex shrink-0 gap-2">
+                    <button onClick={() => { setQuestions(resumeSession.questions); setCurrentSources(resumeSession.sources || []); setSelectedExam(resumeSession.examType); setSelectedSubject(resumeSession.subject); setPracticeMode(resumeSession.mode); setScreen('PRACTICE'); }} className="rounded-xl bg-emerald-800 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-700">Resume session</button>
+                    <button onClick={() => { clearStudyReturnSession(); setResumeSession(null); }} className="rounded-xl border border-emerald-300 px-3 py-3 text-sm font-semibold text-emerald-900">Dismiss</button>
+                  </div>
+                </div>
+              </section>
+            )}
 
             <section className="overflow-hidden rounded-2xl border border-brand-200 bg-white p-5 sm:p-7">
               <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
