@@ -1,6 +1,8 @@
 type ApiRequest = { method?: string; headers: Record<string, string | string[] | undefined>; body?: any };
 type ApiResponse = { status(code: number): ApiResponse; json(value: unknown): ApiResponse; setHeader(name: string, value: string): void; write(chunk: string): boolean; end(): void };
 
+export const config = { maxDuration: 60 };
+
 const NVIDIA_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
 // Keep this list aligned with NVIDIA's live API catalog. Override without a code change via
 // NVIDIA_NIM_MODELS="model-a,model-b,model-c" in Vercel Production.
@@ -100,6 +102,7 @@ async function authenticateUser(req: ApiRequest) {
   try {
     const response = await fetch(`${supabaseUrl}/auth/v1/user`, {
       method: "GET",
+      signal: AbortSignal.timeout(8000),
       headers: {
         apikey: supabaseAnonKey,
         Authorization: authorization,
@@ -326,7 +329,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   let lastProviderError = "Unable to reach AI provider";
   // Bound the whole provider phase so slow models cannot consume the request
   // budget before fallback models get a chance to answer.
-  const providerBudgetMs = wantsStream ? 55_000 : 50_000;
+  const providerBudgetMs = wantsStream ? 40_000 : 42_000;
   const providerDeadline = Date.now() + providerBudgetMs;
 
   for (let index = 0; index < models.length; index += 1) {
@@ -340,7 +343,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       });
       break;
     }
-    const modelTimeoutMs = wantsStream ? 30_000 : mode === "study-note" ? 40_000 : 25_000;
+    const modelTimeoutMs = wantsStream ? 22_000 : mode === "study-note" ? 30_000 : 25_000;
     const timeoutMs = Math.min(modelTimeoutMs, remainingMs);
     const attemptStartedAt = Date.now();
 
@@ -462,7 +465,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             // A provider can return headers quickly and then stall indefinitely.
             // Bound each read separately so a silent stream fails cleanly.
             const { value, done } = await new Promise<ReadableStreamReadResult<Uint8Array>>((resolve, reject) => {
-              const timer = setTimeout(() => reject(new Error("AI provider stream inactivity timeout")), 15_000);
+              const timer = setTimeout(() => { void reader.cancel().catch(() => {}); reject(new Error("AI provider stream inactivity timeout")); }, 15_000);
               reader.read().then(
                 (result) => { clearTimeout(timer); resolve(result); },
                 (error) => { clearTimeout(timer); reject(error); },
