@@ -24,7 +24,6 @@ async function consumeAIStream(response: Response, onDelta: (delta: string) => v
   const decoder = new TextDecoder();
   let buffer = '';
   let receivedText = false;
-  let completed = false;
 
   const processFrame = (frame: string) => {
     const data = frame.split(/\r?\n/)
@@ -41,7 +40,6 @@ async function consumeAIStream(response: Response, onDelta: (delta: string) => v
       receivedText = true;
       onDelta(event.delta);
     }
-    if (event.done === true) completed = true;
   };
 
   try {
@@ -72,10 +70,6 @@ async function consumeAIStream(response: Response, onDelta: (delta: string) => v
     reader.releaseLock();
   }
   if (!receivedText) throw new Error('The AI returned an empty answer. Please retry.');
-  if (!completed) {
-    // Some compatible deployments close a valid stream without a terminal event.
-    // Content is still usable, so don't discard it solely for missing metadata.
-  }
 }
 
 async function prepareStudyImage(file: File): Promise<{ dataUrl: string; blob: Blob }> {
