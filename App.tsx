@@ -18,7 +18,7 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { enqueueAchievement, enqueueProgress } from './services/offlineQueue';
 import { deleteRemoteStudyPack, getRemoteAchievementKeys, getRemoteProgressTotals, getRemoteStudyPacks, syncUserData, upsertRemoteStudyPack } from './services/syncService';
 import { fetchExamQuestions } from './services/questionService';
-import { getStudyReturnSessionForDashboard, saveStudyReturnSession, clearStudyReturnSession, dismissStudyReturnSession, type StudyReturnSession } from './services/studyReturn';
+import { getStudyReturnSessionForDashboard, dismissStudyReturnSession, type StudyReturnSession } from './services/studyReturn';
 import { dismissStudyReturnActivity, getStudyReturnActivities, type StudyReturnActivity } from './services/studyReturnActivity';
 import { trackEvent } from './services/analytics';
 import { captureReferralKeyFromUrl, fetchMyReferralSummary, type ReferralSummary } from './services/referralService';
@@ -736,7 +736,7 @@ const AppShell: React.FC = () => {
               <section className="space-y-3" aria-label="Resume other study activities">
                 <div>
                   <h2 className="text-lg font-extrabold text-slate-900">Continue where you left off</h2>
-                  <p className="mt-1 text-sm text-slate-500">Your tutor conversation and note-generation progress are saved on this device.</p>
+                  <p className="mt-1 text-sm text-slate-500">Your tutor, note-generation, and flashcard progress are saved on this device.</p>
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {resumeActivities.map(activity => {
