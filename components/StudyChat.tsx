@@ -24,26 +24,58 @@ async function consumeAIStream(response: Response, onDelta: (delta: string) => v
   const decoder = new TextDecoder();
   let buffer = '';
   let receivedText = false;
+  let completed = false;
+
+  const processFrame = (frame: string) => {
+    const data = frame.split(/\\r?\\n/)
+      .filter(line => line.startsWith('data:'))
+      .map(line => line.slice(5).replace(/^ /, ''));
+    if (!data.length) return;
+    const payload = data.join('\\n').trim();
+    if (!payload || payload === '[DONE]') return;
+    let event: any;
+    try { event = JSON.parse(payload); }
+    catch { return; } // Ignore incomplete/malformed events; the next complete SSE frame is still usable.
+    if (event.error) throw new Error(event.error);
+    if (typeof event.delta === 'string' && event.delta) {
+      receivedText = true;
+      onDelta(event.delta);
+    }
+    if (event.done === true) completed = true;
+  };
+
   try {
     while (true) {
-      const { value, done } = await reader.read();
+      const { value, done } = await new Promise<ReadableStreamReadResult<Uint8Array>>((resolve, reject) => {
+        const timer = window.setTimeout(() => reject(new Error('The AI stream stalled. Your partial answer has been kept; please retry.')), 20_000);
+        reader.read().then(
+          result => { window.clearTimeout(timer); resolve(result); },
+          error => { window.clearTimeout(timer); reject(error); },
+        );
+      });
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop() ?? '';
-      for (const rawLine of lines) {
-        const line = rawLine.trim();
-        if (!line.startsWith('data:')) continue;
-        const payload = line.slice(5).trim();
-        if (!payload || payload === '[DONE]') continue;
-        let event: any;
-        try { event = JSON.parse(payload); } catch { continue; }
-        if (event.error) throw new Error(event.error);
-        if (typeof event.delta === 'string' && event.delta) { receivedText = true; onDelta(event.delta); }
-      }
+      const frames = buffer.split(/\\r?\\n\\r?\\n/);
+      buffer = frames.pop() ?? '';
+      for (const frame of frames) processFrame(frame);
     }
-  } finally { reader.releaseLock(); }
+    buffer += decoder.decode();
+    if (buffer.trim()) processFrame(buffer);
+  } catch (error) {
+    // Preserve text already rendered, but surface a useful message if nothing arrived.
+    if (!receivedText) throw error;
+    if (error instanceof Error && !error.message.includes('partial answer')) {
+      throw new Error('The stream ended early. Your partial answer is still visible; retry to finish it.');
+    }
+    throw error;
+  } finally {
+    reader.releaseLock();
+  }
   if (!receivedText) throw new Error('The AI returned an empty answer. Please retry.');
+  if (!completed) {
+    // Some compatible deployments close a valid stream without a terminal event.
+    // Content is still usable, so don't discard it solely for missing metadata.
+  }
 }
 
 async function prepareStudyImage(file: File): Promise<{ dataUrl: string; blob: Blob }> {
