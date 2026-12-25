@@ -153,7 +153,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         error: "Ask Professor and Deep Dive require an enabled feature and a premium plan.",
       },
     ];
-    for (const check of checks) {
+    const accessResults = await Promise.all(checks.map(async (check) => {
       const accessResponse = await fetch(`${supabaseUrl}/rest/v1/rpc/check_feature_access`, {
         method: "POST",
         headers: {
@@ -166,10 +166,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       });
       if (!accessResponse.ok) {
         console.error("Feature access check failed with status", accessResponse.status, "for", check.feature);
-        return res.status(503).json({ error: "Could not verify AI access. Please try again later." });
+        throw new Error("Feature access verification failed");
       }
-      if (await accessResponse.json() !== true) {
-        return res.status(403).json({ error: check.error });
+      return { check, enabled: await accessResponse.json() };
+    }));
+    for (const result of accessResults) {
+      if (result.enabled !== true) {
+        return res.status(403).json({ error: result.check.error });
       }
     }
   } catch (error) {
@@ -329,7 +332,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   let lastProviderError = "Unable to reach AI provider";
   // Bound the whole provider phase so slow models cannot consume the request
   // budget before fallback models get a chance to answer.
-  const providerBudgetMs = wantsStream ? 40_000 : 42_000;
+  const providerBudgetMs = wantsStream ? 42_000 : 42_000;
   const providerDeadline = Date.now() + providerBudgetMs;
 
   for (let index = 0; index < models.length; index += 1) {
@@ -343,7 +346,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       });
       break;
     }
-    const modelTimeoutMs = wantsStream ? 22_000 : mode === "study-note" ? 30_000 : 25_000;
+    const modelTimeoutMs = wantsStream ? 30_000 : mode === "study-note" ? 30_000 : 25_000;
     const timeoutMs = Math.min(modelTimeoutMs, remainingMs);
     const attemptStartedAt = Date.now();
 
@@ -422,6 +425,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         let buffer = "";
         let streamedText = "";
         let headersSent = false;
+        let receivedProviderChunk = false;
 
         const sendDelta = (delta: string) => {
           // Delay committing the response as SSE until the provider actually
@@ -465,13 +469,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             // A provider can return headers quickly and then stall indefinitely.
             // Bound each read separately so a silent stream fails cleanly.
             const { value, done } = await new Promise<ReadableStreamReadResult<Uint8Array>>((resolve, reject) => {
-              const timer = setTimeout(() => { void reader.cancel().catch(() => {}); reject(new Error("AI provider stream inactivity timeout")); }, 15_000);
+              const idleTimeoutMs = receivedProviderChunk ? 15_000 : 25_000;
+              const timer = setTimeout(() => { void reader.cancel().catch(() => {}); reject(new Error("AI provider stream inactivity timeout")); }, idleTimeoutMs);
               reader.read().then(
                 (result) => { clearTimeout(timer); resolve(result); },
                 (error) => { clearTimeout(timer); reject(error); },
               );
             });
             if (done) break;
+            receivedProviderChunk = true;
             buffer += decoder.decode(value, { stream: true });
             const frames = buffer.split(/\r?\n\r?\n/);
             buffer = frames.pop() ?? "";
