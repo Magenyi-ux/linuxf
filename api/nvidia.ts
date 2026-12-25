@@ -438,11 +438,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         try {
           const processSseFrame = (frame: string) => {
             const dataLines = frame
-              .split(/\\r?\\n/)
+              .split(/\r?\n/)
               .filter((line) => line.startsWith("data:"))
               .map((line) => line.slice(5).replace(/^ /, ""));
             if (!dataLines.length) return;
-            const payload = dataLines.join("\\n").trim();
+            const payload = dataLines.join("\n").trim();
             if (!payload || payload === "[DONE]") return;
             try {
               const event = JSON.parse(payload);
@@ -470,7 +470,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             });
             if (done) break;
             buffer += decoder.decode(value, { stream: true });
-            const frames = buffer.split(/\\r?\\n\\r?\\n/);
+            const frames = buffer.split(/\r?\n\r?\n/);
             buffer = frames.pop() ?? "";
             for (const frame of frames) processSseFrame(frame);
           }
