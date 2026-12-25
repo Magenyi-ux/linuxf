@@ -14,7 +14,7 @@ const SUBJECT_OPTIONS = ['General', ...Object.values(Subject)];
 
 async function consumeAIStream(response: Response, onDelta: (delta: string) => void): Promise<string> {
   if (!response.ok) {
-    let message = 'The AI could not respond. Please try again.';
+    let message = 'Could not generate the study note.';
     try { message = (await response.json()).error || message; } catch { /* Keep fallback message. */ }
     throw new Error(message);
   }
