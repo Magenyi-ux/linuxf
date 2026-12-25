@@ -5,11 +5,11 @@ const NVIDIA_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
 // Keep this list aligned with NVIDIA's live API catalog. Override without a code change via
 // NVIDIA_NIM_MODELS="model-a,model-b,model-c" in Vercel Production.
 const DEFAULT_NVIDIA_MODELS = [
-  // New candidate endpoints; hosted availability and latency must be verified
-  // with production credentials before treating any model as healthy.
+  // Ordered primary and fallback models selected for Examply. Hosted
+  // availability and latency still need verification with the configured key.
+  "nvidia/nemotron-3.5-bolt-e4b",
   "nvidia/nemotron-3.5-lightning-30b-a3b",
-  "thinkingmachines/inkling-2-mini",
-  "stepfun-ai/step-5-preview",
+  "minimaxai/minimax-m3.1-flash",
 ];
 const getNvidiaModels = () => {
   const configured = process.env.NVIDIA_NIM_MODELS
