@@ -27,11 +27,11 @@ async function consumeAIStream(response: Response, onDelta: (delta: string) => v
   let completed = false;
 
   const processFrame = (frame: string) => {
-    const data = frame.split(/\\r?\\n/)
+    const data = frame.split(/\r?\n/)
       .filter(line => line.startsWith('data:'))
       .map(line => line.slice(5).replace(/^ /, ''));
     if (!data.length) return;
-    const payload = data.join('\\n').trim();
+    const payload = data.join('\n').trim();
     if (!payload || payload === '[DONE]') return;
     let event: any;
     try { event = JSON.parse(payload); }
@@ -55,7 +55,7 @@ async function consumeAIStream(response: Response, onDelta: (delta: string) => v
       });
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
-      const frames = buffer.split(/\\r?\\n\\r?\\n/);
+      const frames = buffer.split(/\r?\n\r?\n/);
       buffer = frames.pop() ?? '';
       for (const frame of frames) processFrame(frame);
     }
