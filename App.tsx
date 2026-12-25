@@ -18,6 +18,7 @@ import { enqueueAchievement, enqueueProgress } from './services/offlineQueue';
 import { deleteRemoteStudyPack, getRemoteAchievementKeys, getRemoteProgressTotals, getRemoteStudyPacks, syncUserData, upsertRemoteStudyPack } from './services/syncService';
 import { fetchExamQuestions } from './services/questionService';
 import { getStudyReturnSession, saveStudyReturnSession, clearStudyReturnSession, type StudyReturnSession } from './services/studyReturn';
+import { dismissStudyReturnActivity, getStudyReturnActivities, type StudyReturnActivity, type StudyReturnActivityType } from './services/studyReturnActivity';
 import { trackEvent } from './services/analytics';
 import { captureReferralKeyFromUrl, fetchMyReferralSummary, type ReferralSummary } from './services/referralService';
 import { 
@@ -79,6 +80,14 @@ const AppShell: React.FC = () => {
   const { user: supabaseUser, profile: authProfile, loading: authLoading, signOut } = useAuth();
   const [screen, setScreen] = useState<ScreenState>('HOME');
   const [resumeSession, setResumeSession] = useState<StudyReturnSession | null>(() => getStudyReturnSession());
+  const [resumeActivities, setResumeActivities] = useState<StudyReturnActivity[]>(() => getStudyReturnActivities());
+  const [studyReminderEnabled, setStudyReminderEnabled] = useState(() => {
+    try { return localStorage.getItem('examply_study_reminder_enabled') === 'true'; } catch { return false; }
+  });
+  const [studyReminderTime, setStudyReminderTime] = useState(() => {
+    try { return localStorage.getItem('examply_study_reminder_time') || '19:00'; } catch { return '19:00'; }
+  });
+  const [studyReminderStatus, setStudyReminderStatus] = useState('Reminders are off by default. Notifications can fire while Examply is open.');
   const [selectedExam, setSelectedExam] = useState<ExamType | null>(null);
   const [selectedStream, setSelectedStream] = useState<StreamType | null>(null);
   const [selectedSubject, setSelectedSubject] = useState<Subject | null>(null);
@@ -134,9 +143,42 @@ const AppShell: React.FC = () => {
     const syncResumeSession = (event: Event) => {
       setResumeSession((event as CustomEvent<StudyReturnSession | null>).detail);
     };
+    const syncActivities = () => setResumeActivities(getStudyReturnActivities());
     window.addEventListener('examply:study-return-updated', syncResumeSession);
-    return () => window.removeEventListener('examply:study-return-updated', syncResumeSession);
+    window.addEventListener('examply:study-return-activity-updated', syncActivities);
+    return () => {
+      window.removeEventListener('examply:study-return-updated', syncResumeSession);
+      window.removeEventListener('examply:study-return-activity-updated', syncActivities);
+    };
   }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('examply_study_reminder_enabled', String(studyReminderEnabled));
+      localStorage.setItem('examply_study_reminder_time', studyReminderTime);
+    } catch { /* local storage may be unavailable */ }
+    if (!studyReminderEnabled) return;
+    if (!('Notification' in window) || Notification.permission !== 'granted') {
+      setStudyReminderStatus('Allow notifications to receive reminders while Examply is open.');
+      return;
+    }
+    setStudyReminderStatus('Reminder enabled for ' + studyReminderTime + '. Keep Examply open for the reminder to fire.');
+    const checkReminder = () => {
+      const now = new Date();
+      const currentTime = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+      if (currentTime !== studyReminderTime) return;
+      const dateKey = 'examply_study_reminder_last_notified';
+      const today = now.toISOString().slice(0, 10);
+      try { if (localStorage.getItem(dateKey) === today) return; } catch { /* continue */ }
+      try {
+        new Notification('Time to study with Examply', { body: 'Pick up where you left off and complete a short study session.' });
+        localStorage.setItem(dateKey, today);
+      } catch { setStudyReminderStatus('Could not show a notification on this device.'); }
+    };
+    checkReminder();
+    const timer = window.setInterval(checkReminder, 30_000);
+    return () => window.clearInterval(timer);
+  }, [studyReminderEnabled, studyReminderTime]);
 
   useEffect(() => {
     const handleBeforeInstallPrompt = (event: Event) => {
@@ -687,6 +729,61 @@ const AppShell: React.FC = () => {
                 Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}{isLoggedIn && supabaseUser?.email ? `, ${supabaseUser.email.split('@')[0]}` : ''}
               </h1>
               <p className="mt-1 text-sm text-brand-600">Pick up where you left off or start a focused session.</p>
+            </section>
+
+            {resumeActivities.length > 0 && (
+              <section className="space-y-3" aria-label="Resume other study activities">
+                <div>
+                  <h2 className="text-lg font-extrabold text-slate-900">Continue where you left off</h2>
+                  <p className="mt-1 text-sm text-slate-500">Your tutor conversation and note-generation progress are saved on this device.</p>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {resumeActivities.map(activity => {
+                    const isTutor = activity.activityType === 'ai_tutor';
+                    const destination: ScreenState = isTutor ? 'STUDY_CHAT' : 'NOTE_GENERATOR';
+                    const title = isTutor ? 'AI tutor conversation' : activity.activityType === 'notes' ? 'Study note in progress' : 'Flashcard review';
+                    return (
+                      <article key={activity.activityType} className="rounded-2xl border border-slate-200 bg-white p-4">
+                        <p className="text-xs font-bold uppercase tracking-wide text-slate-500">{title} · saved locally</p>
+                        <h3 className="mt-2 font-bold text-slate-900">{activity.title}</h3>
+                        <p className="mt-1 line-clamp-2 text-sm text-slate-600">{activity.summary}</p>
+                        <p className="mt-2 text-xs text-slate-400">Updated {new Date(activity.updatedAt).toLocaleString()}</p>
+                        <div className="mt-3 flex gap-2">
+                          <button onClick={() => setScreen(destination)} className="rounded-xl bg-slate-900 px-3 py-2 text-sm font-bold text-white hover:bg-slate-700">Resume</button>
+                          <button onClick={() => dismissStudyReturnActivity(activity.activityType)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Hide card</button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5" aria-label="Study reminders">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="font-bold text-slate-900">Study reminders</h2>
+                  <p className="mt-1 text-sm text-slate-500">Optional daily reminder. It runs while Examply is open and this browser supports notifications.</p>
+                  <p className="mt-1 text-xs text-slate-500" role="status">{studyReminderStatus}</p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+                    <input type="checkbox" checked={studyReminderEnabled} onChange={async event => {
+                      if (!event.target.checked) { setStudyReminderEnabled(false); setStudyReminderStatus('Study reminders are off.'); return; }
+                      if (!('Notification' in window)) { setStudyReminderStatus('This browser does not support notifications.'); return; }
+                      const permission = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
+                      if (permission !== 'granted') { setStudyReminderStatus('Notifications were not allowed. Reminders remain off.'); return; }
+                      setStudyReminderEnabled(true);
+                      setStudyReminderStatus('Reminder enabled.');
+                    }} />
+                    Enable
+                  </label>
+                  <label className="flex items-center gap-2 text-sm text-slate-600">
+                    <span className="sr-only">Reminder time</span>
+                    <input aria-label="Reminder time" type="time" value={studyReminderTime} onChange={event => setStudyReminderTime(event.target.value)} className="rounded-lg border border-slate-200 px-2 py-2" />
+                  </label>
+                </div>
+              </div>
             </section>
 
             {resumeSession && (
