@@ -226,49 +226,34 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
         let streamedAnswer = '';
         let streamError = '';
         try {
+          const processFrame = (frame: string) => {
+            const data = frame.split(/\r?\n/).filter(line => line.startsWith('data:')).map(line => line.slice(5).replace(/^ /, ''));
+            if (!data.length) return;
+            const payload = data.join('\n').trim();
+            if (!payload || payload === '[DONE]') return;
+            let event: { delta?: unknown; done?: boolean; error?: string };
+            try { event = JSON.parse(payload); } catch { return; }
+            if (typeof event.error === 'string') { streamError = event.error; return; }
+            if (typeof event.delta === 'string' && event.delta) {
+              streamedAnswer += event.delta;
+              setDeepDiveAnswer(streamedAnswer);
+            }
+          };
           while (true) {
-            const { value, done } = await reader.read();
+            const { value, done } = await new Promise<ReadableStreamReadResult<Uint8Array>>((resolve, reject) => {
+              const timer = window.setTimeout(() => reject(new Error('The AI stream stalled. Any partial answer has been preserved; please retry.')), 20_000);
+              reader.read().then(result => { window.clearTimeout(timer); resolve(result); }, error => { window.clearTimeout(timer); reject(error); });
+            });
             if (done) break;
             buffer += decoder.decode(value, { stream: true });
-            const lines = buffer.split('\n');
-            buffer = lines.pop() ?? '';
-            for (const rawLine of lines) {
-              const line = rawLine.trim();
-              if (!line.startsWith('data:')) continue;
-              const payload = line.slice(5).trim();
-              if (!payload) continue;
-              let event: { delta?: unknown; done?: boolean; error?: string };
-              try {
-                event = JSON.parse(payload);
-              } catch {
-                continue;
-              }
-              if (typeof event.error === 'string') {
-                streamError = event.error;
-                break;
-              }
-              if (typeof event.delta === 'string' && event.delta) {
-                streamedAnswer += event.delta;
-                setDeepDiveAnswer(streamedAnswer);
-              }
-            }
+            const frames = buffer.split(/\r?\n\r?\n/);
+            buffer = frames.pop() ?? '';
+            for (const frame of frames) processFrame(frame);
             if (streamError) break;
           }
-          if (streamError) throw new Error(streamError);
           buffer += decoder.decode();
-          const finalLine = buffer.trim();
-          if (finalLine.startsWith('data:')) {
-            try {
-              const event = JSON.parse(finalLine.slice(5).trim());
-              if (typeof event.error === 'string') throw new Error(event.error);
-              if (typeof event.delta === 'string' && event.delta) {
-                streamedAnswer += event.delta;
-                setDeepDiveAnswer(streamedAnswer);
-              }
-            } catch (error) {
-              if (error instanceof Error && error.message !== 'Unexpected end of JSON input') throw error;
-            }
-          }
+          if (buffer.trim()) processFrame(buffer);
+          if (streamError) throw new Error(streamError);
           if (!streamedAnswer.trim()) throw new Error('The AI returned an empty explanation. Please try again.');
         } finally {
           reader.releaseLock();
