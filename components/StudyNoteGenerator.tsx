@@ -98,12 +98,16 @@ export const StudyNoteGenerator: React.FC<StudyNoteGeneratorProps> = ({ onBack, 
 
   useEffect(() => {
     if (!topic.trim() && !note && !completedSections.length) return;
-    saveStudyReturnActivity({
-      activityType: 'notes',
-      title: 'Continue study notes',
-      summary: topic.trim() || 'Resume your note generation',
-      payload: { subject, topic, extraFocus, note: note.slice(0, 20_000), completedSections: completedSections.map(section => section.slice(0, 12_000)), progressKey, noteComplete },
-    });
+    // Debounce streamed note updates to avoid repeated synchronous storage writes.
+    const timer = window.setTimeout(() => {
+      saveStudyReturnActivity({
+        activityType: 'notes',
+        title: 'Continue study notes',
+        summary: topic.trim() || 'Resume your note generation',
+        payload: { subject, topic, extraFocus, note: note.slice(0, 20_000), completedSections: completedSections.map(section => section.slice(0, 12_000)), progressKey, noteComplete },
+      });
+    }, 250);
+    return () => window.clearTimeout(timer);
   }, [subject, topic, extraFocus, note, completedSections, progressKey, noteComplete]);
 
   const generateNote = async (event: React.FormEvent) => {
