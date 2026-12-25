@@ -14,6 +14,7 @@ export type StudyReturnSession = {
 };
 
 const STORAGE_KEY = 'examply_study_return_v1';
+const DISMISSED_KEY = 'examply_study_return_dismissed_v1';
 export const STUDY_RETURN_EVENT = 'examply:study-return-updated';
 
 export const getStudyReturnSession = (): StudyReturnSession | null => {
@@ -47,6 +48,7 @@ export const saveStudyReturnSession = (
   };
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    localStorage.removeItem(DISMISSED_KEY);
     window.dispatchEvent(new CustomEvent<StudyReturnSession | null>(STUDY_RETURN_EVENT, { detail: next }));
   } catch (error) {
     console.warn('Could not save study return state locally:', error);
@@ -58,6 +60,20 @@ export const clearStudyReturnSession = (): void => {
     localStorage.removeItem(STORAGE_KEY);
   } catch (error) {
     console.warn('Could not clear study return state:', error);
+  }
+  window.dispatchEvent(new CustomEvent<StudyReturnSession | null>(STUDY_RETURN_EVENT, { detail: null }));
+};
+
+export const getStudyReturnSessionForDashboard = (): StudyReturnSession | null => {
+  try {
+    if (localStorage.getItem(DISMISSED_KEY) === 'true') return null;
+  } catch { /* Treat inaccessible storage as not dismissed. */ }
+  return getStudyReturnSession();
+};
+
+export const dismissStudyReturnSession = (): void => {
+  try { localStorage.setItem(DISMISSED_KEY, 'true'); } catch (error) {
+    console.warn('Could not hide Study Return card:', error);
   }
   window.dispatchEvent(new CustomEvent<StudyReturnSession | null>(STUDY_RETURN_EVENT, { detail: null }));
 };
