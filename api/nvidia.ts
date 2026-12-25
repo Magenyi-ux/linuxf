@@ -326,7 +326,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   let lastProviderError = "Unable to reach AI provider";
   // Bound the whole provider phase so slow models cannot consume the request
   // budget before fallback models get a chance to answer.
-  const providerDeadline = Date.now() + 42_000;
+  const providerDeadline = Date.now() + 25_000;
 
   for (let index = 0; index < models.length; index += 1) {
     const model = models[index];
@@ -335,11 +335,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       lastProviderError = "AI provider fallback time budget exhausted";
       console.error("NVIDIA NIM fallback budget exhausted", {
         modelsAttempted: index,
-        elapsedMs: 42_000 - Math.max(0, remainingMs),
+        elapsedMs: 25_000 - Math.max(0, remainingMs),
       });
       break;
     }
-    const modelTimeoutMs = mode === "study-note" ? 18_000 : 15_000;
+    const modelTimeoutMs = mode === "study-note" ? 12_000 : 8_000;
     const timeoutMs = Math.min(modelTimeoutMs, remainingMs);
     const attemptStartedAt = Date.now();
 
