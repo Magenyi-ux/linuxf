@@ -214,22 +214,29 @@ export const MathChalkboard: React.FC<Props> = ({ question, subject, mode, optio
         }
         animating = false;
       };
+      const processFrame = (frame: string) => {
+        const data = frame.split(/\r?\n/).filter(line => line.startsWith('data:')).map(line => line.slice(5).replace(/^ /, ''));
+        if (!data.length) return;
+        const payload = data.join('\n').trim();
+        if (!payload || payload === '[DONE]') return;
+        let event: { delta?: string; error?: string };
+        try { event = JSON.parse(payload); } catch { return; }
+        if (event.error) throw new Error(event.error);
+        if (typeof event.delta === 'string' && event.delta) { animationQueue += event.delta; void animate(); }
+      };
       while (true) {
-        const { value, done } = await reader.read();
+        const { value, done } = await new Promise<ReadableStreamReadResult<Uint8Array>>((resolve, reject) => {
+          const timer = window.setTimeout(() => reject(new Error('The AI stream stalled. Your partial solution has been preserved; please retry.')), 20_000);
+          reader.read().then(result => { window.clearTimeout(timer); resolve(result); }, error => { window.clearTimeout(timer); reject(error); });
+        });
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n'); buffer = lines.pop() ?? '';
-        for (const raw of lines) {
-          const line = raw.trim();
-          if (!line.startsWith('data:')) continue;
-          const payload = line.slice(5).trim();
-          if (!payload || payload === '[DONE]') continue;
-          let event: { delta?: string; error?: string };
-          try { event = JSON.parse(payload); } catch { continue; }
-          if (event.error) throw new Error(event.error);
-          if (typeof event.delta === 'string') { animationQueue += event.delta; void animate(); }
-        }
+        const frames = buffer.split(/\r?\n\r?\n/);
+        buffer = frames.pop() ?? '';
+        for (const frame of frames) processFrame(frame);
       }
+      buffer += decoder.decode();
+      if (buffer.trim()) processFrame(buffer);
       while (animationQueue.length || animating) await new Promise(resolve => setTimeout(resolve, 40));
       if (!accumulated.trim()) throw new Error('The AI returned an empty solution.');
     } catch (error) {
