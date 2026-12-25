@@ -1,6 +1,8 @@
 type ApiRequest = { method?: string; headers: Record<string, string | string[] | undefined>; body?: any };
 type ApiResponse = { status(code: number): ApiResponse; json(value: unknown): ApiResponse; setHeader(name: string, value: string): void; write(chunk: string): boolean; end(): void };
 
+export const config = { maxDuration: 60 };
+
 const NVIDIA_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
 // Keep this list aligned with NVIDIA's live API catalog. Override without a code change via
 // NVIDIA_NIM_MODELS="model-a,model-b,model-c" in Vercel Production.
@@ -100,6 +102,7 @@ async function authenticateUser(req: ApiRequest) {
   try {
     const response = await fetch(`${supabaseUrl}/auth/v1/user`, {
       method: "GET",
+      signal: AbortSignal.timeout(8000),
       headers: {
         apikey: supabaseAnonKey,
         Authorization: authorization,
@@ -150,7 +153,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         error: "Ask Professor and Deep Dive require an enabled feature and a premium plan.",
       },
     ];
-    for (const check of checks) {
+    const accessResults = await Promise.all(checks.map(async (check) => {
       const accessResponse = await fetch(`${supabaseUrl}/rest/v1/rpc/check_feature_access`, {
         method: "POST",
         headers: {
@@ -163,10 +166,13 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       });
       if (!accessResponse.ok) {
         console.error("Feature access check failed with status", accessResponse.status, "for", check.feature);
-        return res.status(503).json({ error: "Could not verify AI access. Please try again later." });
+        throw new Error("Feature access verification failed");
       }
-      if (await accessResponse.json() !== true) {
-        return res.status(403).json({ error: check.error });
+      return { check, enabled: await accessResponse.json() };
+    }));
+    for (const result of accessResults) {
+      if (result.enabled !== true) {
+        return res.status(403).json({ error: result.check.error });
       }
     }
   } catch (error) {
@@ -326,7 +332,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   let lastProviderError = "Unable to reach AI provider";
   // Bound the whole provider phase so slow models cannot consume the request
   // budget before fallback models get a chance to answer.
-  const providerDeadline = Date.now() + 25_000;
+  const providerBudgetMs = 42_000;
+  const providerDeadline = Date.now() + providerBudgetMs;
 
   for (let index = 0; index < models.length; index += 1) {
     const model = models[index];
@@ -335,11 +342,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       lastProviderError = "AI provider fallback time budget exhausted";
       console.error("NVIDIA NIM fallback budget exhausted", {
         modelsAttempted: index,
-        elapsedMs: 25_000 - Math.max(0, remainingMs),
+        elapsedMs: providerBudgetMs - Math.max(0, remainingMs),
       });
       break;
     }
-    const modelTimeoutMs = mode === "study-note" ? 12_000 : 8_000;
+    const modelTimeoutMs = wantsStream ? 30_000 : mode === "study-note" ? 30_000 : 25_000;
     const timeoutMs = Math.min(modelTimeoutMs, remainingMs);
     const attemptStartedAt = Date.now();
 
@@ -418,6 +425,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         let buffer = "";
         let streamedText = "";
         let headersSent = false;
+        let receivedProviderChunk = false;
 
         const sendDelta = (delta: string) => {
           // Delay committing the response as SSE until the provider actually
@@ -435,43 +443,49 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         };
 
         try {
+          const processSseFrame = (frame: string) => {
+            const dataLines = frame
+              .split(/\r?\n/)
+              .filter((line) => line.startsWith("data:"))
+              .map((line) => line.slice(5).replace(/^ /, ""));
+            if (!dataLines.length) return;
+            const payload = dataLines.join("\n").trim();
+            if (!payload || payload === "[DONE]") return;
+            try {
+              const event = JSON.parse(payload);
+              if (event?.error) throw new Error("AI provider stream failed");
+              const delta = event?.choices?.[0]?.delta?.content;
+              if (typeof delta === "string" && delta) sendDelta(delta);
+            } catch (error) {
+              if (error instanceof SyntaxError) {
+                console.warn("Ignoring malformed NVIDIA NIM SSE event", { model });
+                return;
+              }
+              throw error;
+            }
+          };
+
           while (true) {
-            const { value, done } = await reader.read();
+            // A provider can return headers quickly and then stall indefinitely.
+            // Bound each read separately so a silent stream fails cleanly.
+            const { value, done } = await new Promise<ReadableStreamReadResult<Uint8Array>>((resolve, reject) => {
+              const idleTimeoutMs = receivedProviderChunk ? 15_000 : 25_000;
+              const timer = setTimeout(() => { void reader.cancel().catch(() => {}); reject(new Error("AI provider stream inactivity timeout")); }, idleTimeoutMs);
+              reader.read().then(
+                (result) => { clearTimeout(timer); resolve(result); },
+                (error) => { clearTimeout(timer); reject(error); },
+              );
+            });
             if (done) break;
+            receivedProviderChunk = true;
             buffer += decoder.decode(value, { stream: true });
-            const lines = buffer.split("\n");
-            buffer = lines.pop() ?? "";
-            for (const rawLine of lines) {
-              const line = rawLine.trim();
-              if (!line.startsWith("data:")) continue;
-              const payload = line.slice(5).trim();
-              if (!payload || payload === "[DONE]") continue;
-              try {
-                const event = JSON.parse(payload);
-                const delta = event?.choices?.[0]?.delta?.content;
-                if (typeof delta === "string" && delta) sendDelta(delta);
-                if (event?.error) throw new Error("AI provider stream failed");
-              } catch (error) {
-                if (error instanceof SyntaxError) continue;
-                throw error;
-              }
-            }
+            const frames = buffer.split(/\r?\n\r?\n/);
+            buffer = frames.pop() ?? "";
+            for (const frame of frames) processSseFrame(frame);
           }
+
           buffer += decoder.decode();
-          if (buffer.trim().startsWith("data:")) {
-            const payload = buffer.trim().slice(5).trim();
-            if (payload && payload !== "[DONE]") {
-              try {
-                const event = JSON.parse(payload);
-                const delta = event?.choices?.[0]?.delta?.content;
-                if (typeof delta === "string" && delta) sendDelta(delta);
-                if (event?.error) throw new Error("AI provider stream failed");
-              } catch (error) {
-                if (!(error instanceof SyntaxError)) throw error;
-                // A truncated final provider event can be ignored.
-              }
-            }
-          }
+          if (buffer.trim()) processSseFrame(buffer);
 
           if (!streamedText.trim()) {
             lastProviderStatus = 502;
