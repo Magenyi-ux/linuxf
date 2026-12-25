@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowLeft, BookOpenText, FileText, LoaderCircle, Save, Sparkles } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { isSupabaseConfigured, supabase } from '../services/supabaseClient';
 import { Subject } from '../types';
 import { StudyNoteContent } from './StudyNoteContent';
+import { getStudyReturnActivity, saveStudyReturnActivity } from '../services/studyReturnActivity';
 
 interface StudyNoteGeneratorProps {
   onBack: () => void;
@@ -78,17 +79,32 @@ function sectionLooksComplete(stage: 'foundation' | 'technical' | 'revision', co
 
 export const StudyNoteGenerator: React.FC<StudyNoteGeneratorProps> = ({ onBack, onSignIn }) => {
   const { user } = useAuth();
-  const [subject, setSubject] = useState('Physics');
-  const [topic, setTopic] = useState('');
-  const [extraFocus, setExtraFocus] = useState('');
+  const savedReturn = getStudyReturnActivity('notes');
+  const savedPayload = savedReturn?.payload as {
+    subject?: string; topic?: string; extraFocus?: string; note?: string;
+    completedSections?: string[]; progressKey?: string; noteComplete?: boolean;
+  } | undefined;
+  const [subject, setSubject] = useState(savedPayload?.subject || 'Physics');
+  const [topic, setTopic] = useState(savedPayload?.topic || '');
+  const [extraFocus, setExtraFocus] = useState(savedPayload?.extraFocus || '');
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [note, setNote] = useState('');
-  const [completedSections, setCompletedSections] = useState<string[]>([]);
-  const [progressKey, setProgressKey] = useState('');
-  const [noteComplete, setNoteComplete] = useState(false);
+  const [note, setNote] = useState(savedPayload?.note || '');
+  const [completedSections, setCompletedSections] = useState<string[]>(Array.isArray(savedPayload?.completedSections) ? savedPayload!.completedSections! : []);
+  const [progressKey, setProgressKey] = useState(savedPayload?.progressKey || '');
+  const [noteComplete, setNoteComplete] = useState(Boolean(savedPayload?.noteComplete));
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    if (!topic.trim() && !note && !completedSections.length) return;
+    saveStudyReturnActivity({
+      activityType: 'notes',
+      title: 'Continue study notes',
+      summary: topic.trim() || 'Resume your note generation',
+      payload: { subject, topic, extraFocus, note: note.slice(0, 20_000), completedSections: completedSections.map(section => section.slice(0, 12_000)), progressKey, noteComplete },
+    });
+  }, [subject, topic, extraFocus, note, completedSections, progressKey, noteComplete]);
 
   const generateNote = async (event: React.FormEvent) => {
     event.preventDefault();
