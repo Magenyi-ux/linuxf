@@ -241,7 +241,7 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
           };
           while (true) {
             const { value, done } = await new Promise<ReadableStreamReadResult<Uint8Array>>((resolve, reject) => {
-              const timer = window.setTimeout(() => reject(new Error('The AI stream stalled. Any partial answer has been preserved; please retry.')), 20_000);
+              const timer = window.setTimeout(() => { void reader.cancel().catch(() => {}); reject(new Error('The AI stream stalled. Any partial answer has been preserved; please retry.')); }, 20_000);
               reader.read().then(result => { window.clearTimeout(timer); resolve(result); }, error => { window.clearTimeout(timer); reject(error); });
             });
             if (done) break;
@@ -260,7 +260,6 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
         }
       }
     } catch (error) {
-      setDeepDiveAnswer('');
       setDeepDiveError(error instanceof Error ? error.message : 'Unable to reach Deep Dive & Research.');
     } finally {
       setDeepDiveLoading(false);
