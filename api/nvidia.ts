@@ -332,7 +332,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   let lastProviderError = "Unable to reach AI provider";
   // Bound the whole provider phase so slow models cannot consume the request
   // budget before fallback models get a chance to answer.
-  const providerBudgetMs = wantsStream ? 42_000 : 42_000;
+  const providerBudgetMs = 42_000;
   const providerDeadline = Date.now() + providerBudgetMs;
 
   for (let index = 0; index < models.length; index += 1) {
