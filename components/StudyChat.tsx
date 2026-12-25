@@ -167,17 +167,21 @@ export const StudyChat: React.FC<StudyChatProps> = ({ onBack, onSignIn }) => {
 
   useEffect(() => {
     if (!messages.length) return;
-    const safeMessages = messages.slice(-80).map(message => ({
-      role: message.role,
-      content: message.content.slice(0, 12_000),
-    }));
-    const lastMessage = safeMessages[safeMessages.length - 1];
-    saveStudyReturnActivity({
-      activityType: 'ai_tutor',
-      title: 'Continue AI tutor',
-      summary: lastMessage?.content.slice(0, 100) || 'Resume your saved tutor conversation',
-      payload: { subject, messages: safeMessages, activeChatId },
-    });
+    // Debounce streaming updates so each token does not trigger a localStorage write.
+    const timer = window.setTimeout(() => {
+      const safeMessages = messages.slice(-80).map(message => ({
+        role: message.role,
+        content: message.content.slice(0, 12_000),
+      }));
+      const lastMessage = safeMessages[safeMessages.length - 1];
+      saveStudyReturnActivity({
+        activityType: 'ai_tutor',
+        title: 'Continue AI tutor',
+        summary: lastMessage?.content.slice(0, 100) || 'Resume your saved tutor conversation',
+        payload: { subject, messages: safeMessages, activeChatId },
+      });
+    }, 250);
+    return () => window.clearTimeout(timer);
   }, [messages, subject, activeChatId]);
   useEffect(() => {
     const node = scrollRef.current;
