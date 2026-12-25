@@ -169,7 +169,7 @@ const AppShell: React.FC = () => {
       const currentTime = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
       if (currentTime !== studyReminderTime) return;
       const dateKey = 'examply_study_reminder_last_notified';
-      const today = now.toISOString().slice(0, 10);
+      const today = String(now.getFullYear()) + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
       try { if (localStorage.getItem(dateKey) === today) return; } catch { /* continue */ }
       try {
         new Notification('Time to study with Examply', { body: 'Pick up where you left off and complete a short study session.' });
