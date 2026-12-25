@@ -5,11 +5,11 @@ const NVIDIA_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
 // Keep this list aligned with NVIDIA's live API catalog. Override without a code change via
 // NVIDIA_NIM_MODELS="model-a,model-b,model-c" in Vercel Production.
 const DEFAULT_NVIDIA_MODELS = [
-  // New candidate endpoints; hosted availability and latency must be verified
-  // with production credentials before treating any model as healthy.
+  // Ordered primary and fallback models selected for Examply. Hosted
+  // availability and latency still need verification with the configured key.
+  "nvidia/nemotron-3.5-bolt-e4b",
   "nvidia/nemotron-3.5-lightning-30b-a3b",
-  "thinkingmachines/inkling-2-mini",
-  "stepfun-ai/step-5-preview",
+  "minimaxai/minimax-m3.1-flash",
 ];
 const getNvidiaModels = () => {
   const configured = process.env.NVIDIA_NIM_MODELS
@@ -326,7 +326,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   let lastProviderError = "Unable to reach AI provider";
   // Bound the whole provider phase so slow models cannot consume the request
   // budget before fallback models get a chance to answer.
-  const providerDeadline = Date.now() + 42_000;
+  const providerDeadline = Date.now() + 25_000;
 
   for (let index = 0; index < models.length; index += 1) {
     const model = models[index];
@@ -335,11 +335,11 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       lastProviderError = "AI provider fallback time budget exhausted";
       console.error("NVIDIA NIM fallback budget exhausted", {
         modelsAttempted: index,
-        elapsedMs: 42_000 - Math.max(0, remainingMs),
+        elapsedMs: 25_000 - Math.max(0, remainingMs),
       });
       break;
     }
-    const modelTimeoutMs = mode === "study-note" ? 18_000 : 15_000;
+    const modelTimeoutMs = mode === "study-note" ? 12_000 : 8_000;
     const timeoutMs = Math.min(modelTimeoutMs, remainingMs);
     const attemptStartedAt = Date.now();
 
