@@ -12,6 +12,7 @@ import { AdminDashboard } from './components/AdminDashboard';
 import { StudyNotesLibrary } from './components/StudyNotesLibrary';
 import { StudyChat } from './components/StudyChat';
 import { StudyNoteGenerator } from './components/StudyNoteGenerator';
+import { FlashcardStudy } from './components/FlashcardStudy';
 import { Auth } from './components/Auth';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { enqueueAchievement, enqueueProgress } from './services/offlineQueue';
@@ -740,7 +741,7 @@ const AppShell: React.FC = () => {
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {resumeActivities.map(activity => {
                     const isTutor = activity.activityType === 'ai_tutor';
-                    const destination: ScreenState = isTutor ? 'STUDY_CHAT' : 'NOTE_GENERATOR';
+                    const destination: ScreenState = isTutor ? 'STUDY_CHAT' : activity.activityType === 'flashcards' ? 'FLASHCARDS' : 'NOTE_GENERATOR';
                     const title = isTutor ? 'AI tutor conversation' : activity.activityType === 'notes' ? 'Study note in progress' : 'Flashcard review';
                     return (
                       <article key={activity.activityType} className="rounded-2xl border border-slate-200 bg-white p-4">
@@ -849,6 +850,9 @@ const AppShell: React.FC = () => {
                 </button>
                 <button onClick={() => setScreen('STUDY_CHAT')} className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left transition hover:border-primary-300 hover:shadow-sm">
                   <span className="rounded-xl bg-primary-50 p-3 text-primary-700"><MessageCircle className="h-5 w-5" /></span><span><span className="block font-bold text-slate-900">Study Chat</span><span className="mt-1 block text-xs text-slate-500">Chat with AI and create notes</span></span>
+                </button>
+                <button onClick={() => setScreen('FLASHCARDS')} className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left transition hover:border-primary-300 hover:shadow-sm">
+                  <span className="rounded-xl bg-primary-50 p-3 text-primary-700"><BookA className="h-5 w-5" /></span><span><span className="block font-bold text-slate-900">Flashcards</span><span className="mt-1 block text-xs text-slate-500">Create and review offline</span></span>
                 </button>
               </div>
             </section>
@@ -1151,6 +1155,10 @@ const AppShell: React.FC = () => {
 
         {screen === 'NOTE_GENERATOR' && (
           <StudyNoteGenerator onBack={resetApp} onSignIn={() => setScreen('AUTH')} />
+        )}
+
+        {screen === 'FLASHCARDS' && (
+          <FlashcardStudy onBack={resetApp} />
         )}
 
         {screen === 'AUTH' && (
