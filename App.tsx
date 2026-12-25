@@ -17,8 +17,8 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { enqueueAchievement, enqueueProgress } from './services/offlineQueue';
 import { deleteRemoteStudyPack, getRemoteAchievementKeys, getRemoteProgressTotals, getRemoteStudyPacks, syncUserData, upsertRemoteStudyPack } from './services/syncService';
 import { fetchExamQuestions } from './services/questionService';
-import { getStudyReturnSession, saveStudyReturnSession, clearStudyReturnSession, type StudyReturnSession } from './services/studyReturn';
-import { dismissStudyReturnActivity, getStudyReturnActivities, type StudyReturnActivity, type StudyReturnActivityType } from './services/studyReturnActivity';
+import { getStudyReturnSessionForDashboard, saveStudyReturnSession, clearStudyReturnSession, dismissStudyReturnSession, type StudyReturnSession } from './services/studyReturn';
+import { dismissStudyReturnActivity, getStudyReturnActivities, type StudyReturnActivity } from './services/studyReturnActivity';
 import { trackEvent } from './services/analytics';
 import { captureReferralKeyFromUrl, fetchMyReferralSummary, type ReferralSummary } from './services/referralService';
 import { 
@@ -79,7 +79,7 @@ const SUBJECTS_BY_STREAM: Record<StreamType, Subject[]> = {
 const AppShell: React.FC = () => {
   const { user: supabaseUser, profile: authProfile, loading: authLoading, signOut } = useAuth();
   const [screen, setScreen] = useState<ScreenState>('HOME');
-  const [resumeSession, setResumeSession] = useState<StudyReturnSession | null>(() => getStudyReturnSession());
+  const [resumeSession, setResumeSession] = useState<StudyReturnSession | null>(() => getStudyReturnSessionForDashboard());
   const [resumeActivities, setResumeActivities] = useState<StudyReturnActivity[]>(() => getStudyReturnActivities());
   const [studyReminderEnabled, setStudyReminderEnabled] = useState(() => {
     try { return localStorage.getItem('examply_study_reminder_enabled') === 'true'; } catch { return false; }
@@ -797,7 +797,7 @@ const AppShell: React.FC = () => {
                   </div>
                   <div className="flex shrink-0 gap-2">
                     <button onClick={() => { setQuestions(resumeSession.questions); setCurrentSources(resumeSession.sources || []); setSelectedExam(resumeSession.examType); setSelectedSubject(resumeSession.subject); setPracticeMode(resumeSession.mode); setScreen('PRACTICE'); }} className="rounded-xl bg-emerald-800 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-700">Resume session</button>
-                    <button onClick={() => { clearStudyReturnSession(); setResumeSession(null); }} className="rounded-xl border border-emerald-300 px-3 py-3 text-sm font-semibold text-emerald-900">Dismiss</button>
+                    <button onClick={() => { dismissStudyReturnSession(); setResumeSession(null); }} className="rounded-xl border border-emerald-300 px-3 py-3 text-sm font-semibold text-emerald-900">Dismiss</button>
                   </div>
                 </div>
               </section>
