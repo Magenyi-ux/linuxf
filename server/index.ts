@@ -62,7 +62,7 @@ async function startServer() {
         tags: record.tags,
       }));
       const valid = questions.every((q) =>
-        typeof q.id === "string" && /^WTW-\\d{4}$/.test(q.id) &&
+        typeof q.id === "string" && /^WTW-\d{4}$/.test(q.id) &&
         typeof q.question === "string" && q.question.trim().length > 0 &&
         [q.option_a, q.option_b, q.option_c, q.option_d].every((option) => typeof option === "string" && option.trim().length > 0) &&
         typeof q.correct_answer === "string" && /^[A-D]$/.test(q.correct_answer) &&
