@@ -1,33 +1,33 @@
-# Examply: Wounds to Wings Chapter Practice
+# Examply: Wounds to Wings — JAMB subject practice
 
-**Status:** implementation staging / not production enabled  
-**Target:** PWA first; Android is a later phase  
-**Default configuration:** chapter selection; Chapter 1; mixed questions; study mode
+**Status:** staged on a feature branch; not production-enabled  
+**Platform:** PWA first  
+**Exam:** JAMB UTME  
+**Subject:** Wounds to Wings (a standalone subject entry, not a Literature-in-English section)  
+**Default configuration:** Chapter 1; mixed questions; practice/study mode
 
 ## Student flow
 
-1. Open the Literature-in-English book-practice entry for *Wounds to Wings*.
-2. Select one chapter or multiple chapters (1–11). Chapter 1 is selected by default.
-3. Choose a focus. The initial release supports **Mixed questions** only. Character, place, and theme filters must remain unavailable until those categories have been explicitly tagged and reviewed against an authoritative source.
-4. Select Study mode (default) or Test mode.
-5. Start a session using the existing `PracticeSession` component and `Question` type. Study mode reveals explanations after answering; test mode follows the existing test behaviour.
-6. Resume from the existing dashboard Study Return card with the same book, selected chapters, mode, question position, and answers restored.
+1. Choose JAMB UTME, then select **Wounds to Wings** as its own subject.
+2. Select one or more of the 11 chapters; Chapter 1 (*Reality Check*) is selected by default.
+3. Focus is mixed questions. Character, place, and theme filters are out of scope until separately tagged and reviewed against an authoritative source.
+4. Choose practice/study mode or test mode.
+5. Once the content is approved, start using the existing `PracticeSession` and `Question` model.
+6. Preserve study progress through the existing dashboard Study Return flow, including the selected chapters and session identity.
+7. Approved question packs should use the existing offline cache and cache invalidation conventions. Do not introduce a parallel quiz engine or backend.
 
-## Data contract
+## Data contract and safety gates
 
 - Stable question IDs: `WTW-0001` through `WTW-0330`.
-- Chapter assignment comes from explicit `chapter-N` tags in the normalized practice dataset; do not infer chapter from question order.
-- Preserve question wording, options, answer key, and explanations as provided. Never auto-correct the answer key or rebalance answer letters.
-- Use the existing Examply `Question` interface and `PracticeSession`; do not create a second quiz engine or a new backend table.
-- Do not expose the dataset through the public question-bank manifest or ship it in the public PWA bundle while release blockers remain open.
+- Chapter assignment must use explicit `chapter-N` tags, never inferred question order.
+- Do not load the unverified set into the public question-bank manifest or bundle it in the public PWA.
+- Do not auto-correct answers or rebalance answer letters.
 
 ## Release blockers
 
-1. **Answer verification:** all 330 answers and explanations need manual verification against the authoritative book or a trusted answer key. The current audit reports that option B is marked correct 240/330 times (72.7%), which requires review, not automatic changes.
-2. **Redistribution rights:** identify the rights holder and record explicit permission for modification, storage, redistribution, and commercial use.
-3. **Content coverage:** character, place, and theme categories must be sourced and reviewed before those filters are advertised. Current chapter tags alone do not establish those categories.
-4. **QA:** run type-check/build and test chapter-only and multi-chapter selection, stable IDs, answer scoring, offline use after an approved pack has been cached, session resume, and regression checks for existing JAMB/WAEC/NECO flows.
+1. **Answer verification:** all 330 answers and explanations require review against the authoritative book or a trusted key. The audit found option B marked correct 240/330 times (72.7%); this must be checked, not automatically changed.
+2. **Redistribution rights:** record permission for modification, storage, redistribution, and commercial use.
+3. **Integration QA:** wire the approved content source into the adapter, add a persistent session identity and selected-chapter metadata to Study Return, verify offline caching after explicit approval, and test chapter-only/multi-chapter selection, scoring, resume, and existing JAMB/WAEC/NECO regressions.
+4. **Build verification:** run the repository's type-check, tests, and production build after the integration is complete.
 
-## Current implementation scope
-
-The accompanying service adapter filters explicitly tagged chapter records and maps them to the existing `Question` model. It does not embed or publish the book dataset. UI activation and production data registration remain gated on the blockers above.
+The subject-selection and configuration UI are staged, but starting a session remains blocked until the content is approved. This branch is not a production deployment.
