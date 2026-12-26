@@ -68,7 +68,7 @@ const SUBJECTS_BY_STREAM: Record<StreamType, Subject[]> = {
     Subject.ENGLISH, Subject.MATHEMATICS,
     Subject.LITERATURE, Subject.GOVERNMENT, Subject.HISTORY, 
     Subject.CIVIC_EDUCATION, Subject.CRS, Subject.IRS, 
-    Subject.FRENCH, Subject.ARABIC, Subject.GEOGRAPHY, Subject.VISUAL_ART
+    Subject.FRENCH, Subject.ARABIC, Subject.GEOGRAPHY, Subject.VISUAL_ART, Subject.WOUNDS_TO_WINGS
   ],
   COMMERCIAL: [
     Subject.ENGLISH, Subject.MATHEMATICS,
@@ -96,6 +96,7 @@ const AppShell: React.FC = () => {
   const [questions, setQuestions] = useState<Question[]>([]);
   const [currentSources, setCurrentSources] = useState<string[]>([]);
   const [practiceMode, setPracticeMode] = useState<'STUDY' | 'TEST'>('STUDY');
+  const [woundsToWingsChapters, setWoundsToWingsChapters] = useState<number[]>([1]);
   const [showLibrary, setShowLibrary] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showSavedNotes, setShowSavedNotes] = useState(false);
@@ -913,13 +914,47 @@ const AppShell: React.FC = () => {
             <button onClick={() => setScreen('EXAM_SELECT')} className="mb-8 flex items-center gap-2 text-sm font-bold text-gray-400 hover:text-primary-600 transition-colors"><ArrowLeft className="w-4 h-4" /> Back to Exams</button>
             <h2 className="text-4xl font-black text-gray-900 mb-8">Select a subject</h2>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {SUBJECTS_BY_STREAM[selectedStream].map(subject => (
-                <button key={subject} onClick={() => { setSelectedSubject(subject); setScreen('YEAR_SELECT'); }} className="p-5 bg-white border border-gray-100 rounded-2xl text-left hover:border-primary-300 hover:shadow-lg transition-all flex items-center gap-4">
+              {SUBJECTS_BY_STREAM[selectedStream].filter(subject => selectedExam === ExamType.JAMB || subject !== Subject.WOUNDS_TO_WINGS).map(subject => (
+                <button key={subject} onClick={() => { setSelectedSubject(subject); if (selectedExam === ExamType.JAMB && subject === Subject.WOUNDS_TO_WINGS) { setWoundsToWingsChapters([1]); setPracticeMode('STUDY'); setScreen('WOUNDS_TO_WINGS_CONFIG'); } else { setScreen('YEAR_SELECT'); } }} className="p-5 bg-white border border-gray-100 rounded-2xl text-left hover:border-primary-300 hover:shadow-lg transition-all flex items-center gap-4">
                   <div className="w-11 h-11 bg-primary-50 text-primary-600 rounded-xl flex items-center justify-center">{getSubjectIcon(subject)}</div>
                   <span className="font-black text-gray-900">{subject}</span>
                 </button>
               ))}
             </div>
+          </div>
+        )}
+
+        {screen === 'WOUNDS_TO_WINGS_CONFIG' && selectedExam === ExamType.JAMB && selectedSubject === Subject.WOUNDS_TO_WINGS && (
+          <div className="mx-auto max-w-3xl animate-fade-in">
+            <button onClick={() => setScreen('SUBJECT_SELECT')} className="mb-6 flex items-center gap-2 text-sm font-semibold text-gray-500 hover:text-primary-600"><ArrowLeft className="h-4 w-4" /> Back to JAMB subjects</button>
+            <p className="text-xs font-bold uppercase tracking-widest text-primary-600">JAMB UTME · Independent subject</p>
+            <h1 className="mt-2 text-3xl font-black text-gray-900">Wounds to Wings</h1>
+            <p className="mt-2 text-sm text-gray-500">Choose chapters for a mixed-question practice session. Chapter 1 is selected by default.</p>
+            <section className="mt-6 rounded-2xl border border-gray-200 bg-white p-5">
+              <h2 className="font-bold text-gray-900">Select chapters</h2>
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {Array.from({ length: 11 }, (_, index) => index + 1).map(chapter => (
+                  <label key={chapter} className="flex cursor-pointer items-center gap-3 rounded-xl border border-gray-200 p-3 text-sm font-medium text-gray-800 hover:border-primary-300">
+                    <input type="checkbox" checked={woundsToWingsChapters.includes(chapter)} onChange={event => setWoundsToWingsChapters(current => event.target.checked ? [...current, chapter].sort((a, b) => a - b) : current.filter(value => value !== chapter))} />
+                    Chapter {chapter}{chapter === 1 ? ' · Reality Check' : ''}
+                  </label>
+                ))}
+              </div>
+              <div className="mt-6">
+                <h2 className="font-bold text-gray-900">Question focus</h2>
+                <p className="mt-1 text-sm text-gray-600">Mixed questions</p>
+              </div>
+              <div className="mt-5">
+                <h2 className="font-bold text-gray-900">Mode</h2>
+                <div className="mt-3 flex gap-3">
+                  {(['STUDY', 'TEST'] as const).map(mode => <button key={mode} onClick={() => setPracticeMode(mode)} aria-pressed={practiceMode === mode} className={`rounded-xl border px-5 py-3 text-sm font-bold transition ${practiceMode === mode ? 'border-primary-600 bg-primary-50 text-primary-700' : 'border-gray-200 text-gray-600'}`}>{mode === 'STUDY' ? 'Practice with explanations' : 'Test mode'}</button>)}
+                </div>
+              </div>
+              <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                This subject is staged but cannot start yet. The question set’s answers and explanations must be verified, and redistribution rights must be confirmed before it can be loaded into Examply or cached offline.
+              </div>
+              <button disabled={woundsToWingsChapters.length === 0} onClick={() => window.alert('Wounds to Wings is not available for practice yet. Answer verification and redistribution rights are release blockers.')} className="mt-5 w-full rounded-xl bg-gray-300 px-5 py-4 font-bold text-gray-600 disabled:cursor-not-allowed">Practice unavailable until content approval</button>
+            </section>
           </div>
         )}
 
