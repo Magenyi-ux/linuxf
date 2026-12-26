@@ -81,6 +81,23 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     if (!valid) {
       return res.status(502).json({ error: "Wounds to Wings source failed question validation." });
     }
+    const ids = new Set(questions.map((question) => question.id));
+    const chapterCounts = new Map<number, number>();
+    for (const question of questions) {
+      const chapterTags = (question.tags as string[])
+        .map((tag) => /^chapter-(\\d{1,2})$/i.exec(tag.trim()))
+        .filter((match): match is RegExpExecArray => Boolean(match))
+        .map((match) => Number(match[1]))
+        .filter((chapter) => Number.isInteger(chapter) && chapter >= 1 && chapter <= 11);
+      if (chapterTags.length !== 1) {
+        return res.status(502).json({ error: "Wounds to Wings source has an invalid chapter assignment." });
+      }
+      chapterCounts.set(chapterTags[0], (chapterCounts.get(chapterTags[0]) || 0) + 1);
+    }
+    const balancedChapterCoverage = Array.from({ length: 11 }, (_, index) => chapterCounts.get(index + 1) === 30).every(Boolean);
+    if (ids.size !== 330 || !balancedChapterCoverage) {
+      return res.status(502).json({ error: "Wounds to Wings source failed ID or chapter-coverage integrity checks." });
+    }
     return res.status(200).json({ questions });
   } catch (error) {
     console.error("Wounds to Wings source unavailable:", error);
