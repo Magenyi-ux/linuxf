@@ -28,6 +28,16 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
   questions, sources = [], examType, subject, mode, woundsToWingsChapters, onFinish, onBack, onRetryFailedQuestion, books = {}
 }) => {
   const { user: supabaseUser, session } = useAuth();
+  const matchesCurrentStudyReturn = (saved: ReturnType<typeof getStudyReturnSession>) => {
+    if (!saved || saved.examType !== examType || saved.subject !== subject || saved.mode !== mode) return false;
+    const sameQuestions = saved.questions.length === questions.length &&
+      saved.questions.every((question, index) => String(question.id) === String(questions[index]?.id));
+    const savedChapters = (saved.metadata?.woundsToWingsChapters || []).slice().sort((a, b) => a - b);
+    const currentChapters = (woundsToWingsChapters || []).slice().sort((a, b) => a - b);
+    const sameChapters = subject !== Subject.WOUNDS_TO_WINGS ||
+      JSON.stringify(savedChapters) === JSON.stringify(currentChapters);
+    return sameQuestions && sameChapters;
+  };
   const [deepDiveLoading, setDeepDiveLoading] = useState(false);
   const [deepDiveAnswer, setDeepDiveAnswer] = useState('');
   const [deepDiveError, setDeepDiveError] = useState('');
@@ -36,14 +46,14 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
   const [saveNoteError, setSaveNoteError] = useState('');
   const [currentIndex, setCurrentIndex] = useState(() => {
     const saved = getStudyReturnSession();
-    return saved && saved.examType === examType && saved.subject === subject && saved.mode === mode
+    return matchesCurrentStudyReturn(saved)
       ? Math.min(saved.currentIndex, Math.max(questions.length - 1, 0))
       : 0;
   });
   const [answers, setAnswers] = useState<Record<string | number, number>>(() => {
     const saved = getStudyReturnSession();
-    if (!saved || saved.examType !== examType || saved.subject !== subject || saved.mode !== mode) return {};
-    return saved.answers || {};
+    if (!matchesCurrentStudyReturn(saved)) return {};
+    return saved?.answers || {};
   });
   const [showExplanation, setShowExplanation] = useState(false);
   const [jumpInput, setJumpInput] = useState('1');
