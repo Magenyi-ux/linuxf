@@ -10,6 +10,7 @@ export type StudyReturnSession = {
   sources: string[];
   currentIndex: number;
   answers: Record<string | number, number>;
+  metadata?: { woundsToWingsChapters?: number[] };
   updatedAt: number;
 };
 
