@@ -85,7 +85,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     const chapterCounts = new Map<number, number>();
     for (const question of questions) {
       const chapterTags = (question.tags as string[])
-        .map((tag) => /^chapter-(\\d{1,2})$/i.exec(tag.trim()))
+        .map((tag) => /^chapter-(\d{1,2})$/i.exec(tag.trim()))
         .filter((match): match is RegExpExecArray => Boolean(match))
         .map((match) => Number(match[1]))
         .filter((chapter) => Number.isInteger(chapter) && chapter >= 1 && chapter <= 11);
