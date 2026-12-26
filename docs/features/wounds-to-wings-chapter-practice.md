@@ -1,6 +1,6 @@
 # Examply: Wounds to Wings — JAMB subject practice
 
-**Status:** staged on a feature branch; not production-enabled  
+**Status:** integration implemented on a feature branch; not production-enabled until content rights are confirmed and CI/build verification succeeds  
 **Platform:** PWA first  
 **Exam:** JAMB UTME  
 **Subject:** Wounds to Wings (a standalone subject entry, not a Literature-in-English section)  
@@ -20,14 +20,15 @@
 
 - Stable question IDs: `WTW-0001` through `WTW-0330`.
 - Chapter assignment must use explicit `chapter-N` tags, never inferred question order.
-- Do not load the unverified set into the public question-bank manifest or bundle it in the public PWA.
-- Do not auto-correct answers or rebalance answer letters.
+- Do not load the set into the public question-bank manifest or bundle it in the public PWA. The server-side API reads the source from the private repository and returns HTTP 503 unless `WTW_CONTENT_PUBLICATION_APPROVED=true` is explicitly set.
+- The private source token must be stored as the server-side `WTW_GITHUB_TOKEN` environment variable; never expose it as a `VITE_` variable.
+- The user confirmed the supplied answer keys are correct. Preserve them as supplied; do not auto-correct answers or rebalance answer letters. The observed answer-letter skew is a review signal, not permission to alter the key.
 
 ## Release blockers
 
-1. **Answer verification:** all 330 answers and explanations require review against the authoritative book or a trusted key. The audit found option B marked correct 240/330 times (72.7%); this must be checked, not automatically changed.
-2. **Redistribution rights:** record permission for modification, storage, redistribution, and commercial use.
-3. **Integration QA:** wire the approved content source into the adapter, add a persistent session identity and selected-chapter metadata to Study Return, verify offline caching after explicit approval, and test chapter-only/multi-chapter selection, scoring, resume, and existing JAMB/WAEC/NECO regressions.
-4. **Build verification:** run the repository's type-check, tests, and production build after the integration is complete.
+1. **Redistribution rights:** confirm permission for public student access, storage, redistribution, and commercial use before setting `WTW_CONTENT_PUBLICATION_APPROVED=true`. Until then, the endpoint intentionally returns HTTP 503 and does not serve the dataset.
+2. **Deployment configuration:** add `WTW_GITHUB_TOKEN` as a server-side Vercel environment variable with read-only access to `Magenyi-ux/unifiedquestions-`. Never use a client-exposed `VITE_` variable for this token.
+3. **Integration QA:** chapter filtering, mixed questions, study/test modes, scoring, and Study Return metadata are wired. Verify offline resume after the first successful load and run regression tests for existing JAMB/WAEC/NECO flows.
+4. **Build verification:** Vercel currently reports build-rate-limit failures, not successful checks. Run type-check, tests, and production build once the build service is available.
 
-The subject-selection and configuration UI are staged, but starting a session remains blocked until the content is approved. This branch is not a production deployment.
+The branch does not publish the dataset or change the existing UnifiedQuestions manifest/cache. It is not a production deployment.
