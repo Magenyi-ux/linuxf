@@ -9,6 +9,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { enqueueQuestionAttempt } from '../services/offlineQueue';
 import { supabase, isSupabaseConfigured } from '../services/supabaseClient';
 import { FailureRoom, saveFailedQuestion, type FailedQuestionRecord } from './FailureRoom';
+import { getStudyReturnSession, saveStudyReturnSession, clearStudyReturnSession } from '../services/studyReturn';
 
 interface PracticeSessionProps {
   questions: Question[];
@@ -32,12 +33,34 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
   const [savingNote, setSavingNote] = useState(false);
   const [noteSaved, setNoteSaved] = useState(false);
   const [saveNoteError, setSaveNoteError] = useState('');
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [answers, setAnswers] = useState<Record<string | number, number>>({});
+  const [currentIndex, setCurrentIndex] = useState(() => {
+    const saved = getStudyReturnSession();
+    return saved && saved.examType === examType && saved.subject === subject && saved.mode === mode
+      ? Math.min(saved.currentIndex, Math.max(questions.length - 1, 0))
+      : 0;
+  });
+  const [answers, setAnswers] = useState<Record<string | number, number>>(() => {
+    const saved = getStudyReturnSession();
+    if (!saved || saved.examType !== examType || saved.subject !== subject || saved.mode !== mode) return {};
+    return saved.answers || {};
+  });
   const [showExplanation, setShowExplanation] = useState(false);
   const [jumpInput, setJumpInput] = useState('1');
   const [questionAccessStatus, setQuestionAccessStatus] = useState<'checking' | 'allowed' | 'blocked' | 'error'>(() => supabaseUser && typeof navigator !== 'undefined' && navigator.onLine ? 'checking' : 'allowed');
   const [accessCheckAttempt, setAccessCheckAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!questions.length || !currentQuestion) return;
+    saveStudyReturnSession({
+      examType,
+      subject,
+      mode,
+      questions,
+      sources,
+      currentIndex: Math.min(currentIndex, questions.length - 1),
+      answers,
+    });
+  }, [examType, subject, mode, questions, sources, currentIndex, answers]);
 
   const currentQuestion = questions[currentIndex];
   const totalQuestions = questions.length;
@@ -126,6 +149,7 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
       questions.forEach(q => {
         if (answers[q.id] === q.correctOptionIndex) score++;
       });
+      clearStudyReturnSession();
       onFinish(score, totalQuestions);
     }
   };

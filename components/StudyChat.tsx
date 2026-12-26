@@ -5,6 +5,7 @@ import { StudyRichContent } from './StudyRichContent';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../services/supabaseClient';
 import { Subject } from '../types';
+import { clearStudyReturnActivity, getStudyReturnActivity, saveStudyReturnActivity } from '../services/studyReturnActivity';
 
 type ChatMessage = { role: 'user' | 'assistant'; content: string; images?: string[] };
 type ChatRow = { id: string; title: string; subject: string; updated_at: string };
@@ -128,16 +129,18 @@ async function prepareStudyImage(file: File): Promise<{ dataUrl: string; blob: B
 
 export const StudyChat: React.FC<StudyChatProps> = ({ onBack, onSignIn }) => {
   const { user } = useAuth();
-  const [subject, setSubject] = useState('General');
+  const savedReturn = getStudyReturnActivity('ai_tutor');
+  const savedPayload = savedReturn?.payload as { subject?: string; messages?: Array<{ role: 'user' | 'assistant'; content: string }>; activeChatId?: string | null } | undefined;
+  const [subject, setSubject] = useState(savedPayload?.subject || 'General');
   const [input, setInput] = useState('');
   const [pendingImages, setPendingImages] = useState<Array<{ file: File; preview: string }>>([]);
   const [ocrBusy, setOcrBusy] = useState(false);
   const [ocrProgress, setOcrProgress] = useState<StudyOcrProgress | null>(null);
   const [ocrTextOnly, setOcrTextOnly] = useState(false);
   const imageInputRef = useRef<HTMLInputElement>(null);
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ChatMessage[]>(() => Array.isArray(savedPayload?.messages) ? savedPayload.messages.filter(message => message && (message.role === 'user' || message.role === 'assistant') && typeof message.content === 'string').slice(-80) : []);
   const [conversations, setConversations] = useState<ChatRow[]>([]);
-  const [activeChatId, setActiveChatId] = useState<string | null>(null);
+  const [activeChatId, setActiveChatId] = useState<string | null>(savedPayload?.activeChatId ?? null);
   const [sending, setSending] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [error, setError] = useState('');
@@ -161,6 +164,25 @@ export const StudyChat: React.FC<StudyChatProps> = ({ onBack, onSignIn }) => {
   }, [user]);
 
   useEffect(() => { void loadConversations(); }, [loadConversations]);
+
+  useEffect(() => {
+    if (!messages.length) return;
+    // Debounce streaming updates so each token does not trigger a localStorage write.
+    const timer = window.setTimeout(() => {
+      const safeMessages = messages.slice(-80).map(message => ({
+        role: message.role,
+        content: message.content.slice(0, 12_000),
+      }));
+      const lastMessage = safeMessages[safeMessages.length - 1];
+      saveStudyReturnActivity({
+        activityType: 'ai_tutor',
+        title: 'Continue AI tutor',
+        summary: lastMessage?.content.slice(0, 100) || 'Resume your saved tutor conversation',
+        payload: { subject, messages: safeMessages, activeChatId },
+      });
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [messages, subject, activeChatId]);
   useEffect(() => {
     const node = scrollRef.current;
     if (node) node.scrollTo({ top: node.scrollHeight, behavior: 'smooth' });
@@ -168,7 +190,7 @@ export const StudyChat: React.FC<StudyChatProps> = ({ onBack, onSignIn }) => {
 
   const startNewChat = () => {
     if (sending) return;
-    setActiveChatId(null); setMessages([]); setSubject('General'); setInput(''); setOcrTextOnly(false);
+    setActiveChatId(null); setMessages([]); setSubject('General'); setInput(''); setOcrTextOnly(false); clearStudyReturnActivity('ai_tutor');
     pendingImages.forEach(image => URL.revokeObjectURL(image.preview)); setPendingImages([]);
     setError(''); setSaveNotice(''); setHistoryOpen(false);
   };

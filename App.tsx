@@ -12,11 +12,14 @@ import { AdminDashboard } from './components/AdminDashboard';
 import { StudyNotesLibrary } from './components/StudyNotesLibrary';
 import { StudyChat } from './components/StudyChat';
 import { StudyNoteGenerator } from './components/StudyNoteGenerator';
+import { FlashcardStudy } from './components/FlashcardStudy';
 import { Auth } from './components/Auth';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { enqueueAchievement, enqueueProgress } from './services/offlineQueue';
 import { deleteRemoteStudyPack, getRemoteAchievementKeys, getRemoteProgressTotals, getRemoteStudyPacks, syncUserData, upsertRemoteStudyPack } from './services/syncService';
 import { fetchExamQuestions } from './services/questionService';
+import { getStudyReturnSessionForDashboard, dismissStudyReturnSession, type StudyReturnSession } from './services/studyReturn';
+import { dismissStudyReturnActivity, getStudyReturnActivities, type StudyReturnActivity } from './services/studyReturnActivity';
 import { trackEvent } from './services/analytics';
 import { captureReferralKeyFromUrl, fetchMyReferralSummary, type ReferralSummary } from './services/referralService';
 import { 
@@ -77,6 +80,15 @@ const SUBJECTS_BY_STREAM: Record<StreamType, Subject[]> = {
 const AppShell: React.FC = () => {
   const { user: supabaseUser, profile: authProfile, loading: authLoading, signOut } = useAuth();
   const [screen, setScreen] = useState<ScreenState>('HOME');
+  const [resumeSession, setResumeSession] = useState<StudyReturnSession | null>(() => getStudyReturnSessionForDashboard());
+  const [resumeActivities, setResumeActivities] = useState<StudyReturnActivity[]>(() => getStudyReturnActivities());
+  const [studyReminderEnabled, setStudyReminderEnabled] = useState(() => {
+    try { return localStorage.getItem('examply_study_reminder_enabled') === 'true'; } catch { return false; }
+  });
+  const [studyReminderTime, setStudyReminderTime] = useState(() => {
+    try { return localStorage.getItem('examply_study_reminder_time') || '19:00'; } catch { return '19:00'; }
+  });
+  const [studyReminderStatus, setStudyReminderStatus] = useState('Reminders are off by default. Notifications can fire while Examply is open.');
   const [selectedExam, setSelectedExam] = useState<ExamType | null>(null);
   const [selectedStream, setSelectedStream] = useState<StreamType | null>(null);
   const [selectedSubject, setSelectedSubject] = useState<Subject | null>(null);
@@ -127,6 +139,47 @@ const AppShell: React.FC = () => {
     try { return localStorage.getItem('examply_install_help_dismissed') === 'true'; } catch { return false; }
   });
   const isIOSDevice = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+
+  useEffect(() => {
+    const syncResumeSession = (event: Event) => {
+      setResumeSession((event as CustomEvent<StudyReturnSession | null>).detail);
+    };
+    const syncActivities = () => setResumeActivities(getStudyReturnActivities());
+    window.addEventListener('examply:study-return-updated', syncResumeSession);
+    window.addEventListener('examply:study-return-activity-updated', syncActivities);
+    return () => {
+      window.removeEventListener('examply:study-return-updated', syncResumeSession);
+      window.removeEventListener('examply:study-return-activity-updated', syncActivities);
+    };
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('examply_study_reminder_enabled', String(studyReminderEnabled));
+      localStorage.setItem('examply_study_reminder_time', studyReminderTime);
+    } catch { /* local storage may be unavailable */ }
+    if (!studyReminderEnabled) return;
+    if (!('Notification' in window) || Notification.permission !== 'granted') {
+      setStudyReminderStatus('Allow notifications to receive reminders while Examply is open.');
+      return;
+    }
+    setStudyReminderStatus('Reminder enabled for ' + studyReminderTime + '. Keep Examply open for the reminder to fire.');
+    const checkReminder = () => {
+      const now = new Date();
+      const currentTime = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+      if (currentTime !== studyReminderTime) return;
+      const dateKey = 'examply_study_reminder_last_notified';
+      const today = String(now.getFullYear()) + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+      try { if (localStorage.getItem(dateKey) === today) return; } catch { /* continue */ }
+      try {
+        new Notification('Time to study with Examply', { body: 'Pick up where you left off and complete a short study session.' });
+        localStorage.setItem(dateKey, today);
+      } catch { setStudyReminderStatus('Could not show a notification on this device.'); }
+    };
+    checkReminder();
+    const timer = window.setInterval(checkReminder, 30_000);
+    return () => window.clearInterval(timer);
+  }, [studyReminderEnabled, studyReminderTime]);
 
   useEffect(() => {
     const handleBeforeInstallPrompt = (event: Event) => {
@@ -679,6 +732,78 @@ const AppShell: React.FC = () => {
               <p className="mt-1 text-sm text-brand-600">Pick up where you left off or start a focused session.</p>
             </section>
 
+            {resumeActivities.length > 0 && (
+              <section className="space-y-3" aria-label="Resume other study activities">
+                <div>
+                  <h2 className="text-lg font-extrabold text-slate-900">Continue where you left off</h2>
+                  <p className="mt-1 text-sm text-slate-500">Your tutor, note-generation, and flashcard progress are saved on this device.</p>
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {resumeActivities.map(activity => {
+                    const isTutor = activity.activityType === 'ai_tutor';
+                    const destination: ScreenState = isTutor ? 'STUDY_CHAT' : activity.activityType === 'flashcards' ? 'FLASHCARDS' : 'NOTE_GENERATOR';
+                    const title = isTutor ? 'AI tutor conversation' : activity.activityType === 'notes' ? 'Study note in progress' : 'Flashcard review';
+                    return (
+                      <article key={activity.activityType} className="rounded-2xl border border-slate-200 bg-white p-4">
+                        <p className="text-xs font-bold uppercase tracking-wide text-slate-500">{title} · saved locally</p>
+                        <h3 className="mt-2 font-bold text-slate-900">{activity.title}</h3>
+                        <p className="mt-1 line-clamp-2 text-sm text-slate-600">{activity.summary}</p>
+                        <p className="mt-2 text-xs text-slate-400">Updated {new Date(activity.updatedAt).toLocaleString()}</p>
+                        <div className="mt-3 flex gap-2">
+                          <button onClick={() => setScreen(destination)} className="rounded-xl bg-slate-900 px-3 py-2 text-sm font-bold text-white hover:bg-slate-700">Resume</button>
+                          <button onClick={() => dismissStudyReturnActivity(activity.activityType)} className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Hide card</button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+
+            <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5" aria-label="Study reminders">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="font-bold text-slate-900">Study reminders</h2>
+                  <p className="mt-1 text-sm text-slate-500">Optional daily reminder. It runs while Examply is open and this browser supports notifications.</p>
+                  <p className="mt-1 text-xs text-slate-500" role="status">{studyReminderStatus}</p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+                    <input type="checkbox" checked={studyReminderEnabled} onChange={async event => {
+                      if (!event.target.checked) { setStudyReminderEnabled(false); setStudyReminderStatus('Study reminders are off.'); return; }
+                      if (!('Notification' in window)) { setStudyReminderStatus('This browser does not support notifications.'); return; }
+                      const permission = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission;
+                      if (permission !== 'granted') { setStudyReminderStatus('Notifications were not allowed. Reminders remain off.'); return; }
+                      setStudyReminderEnabled(true);
+                      setStudyReminderStatus('Reminder enabled.');
+                    }} />
+                    Enable
+                  </label>
+                  <label className="flex items-center gap-2 text-sm text-slate-600">
+                    <span className="sr-only">Reminder time</span>
+                    <input aria-label="Reminder time" type="time" value={studyReminderTime} onChange={event => setStudyReminderTime(event.target.value)} className="rounded-lg border border-slate-200 px-2 py-2" />
+                  </label>
+                </div>
+              </div>
+            </section>
+
+            {resumeSession && (
+              <section className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 sm:p-5" aria-label="Resume your last study session">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold uppercase tracking-wide text-emerald-800">Study return · saved locally</p>
+                    <h2 className="mt-1 text-lg font-extrabold text-slate-900">Continue {String(resumeSession.subject)}</h2>
+                    <p className="mt-1 text-sm text-slate-600">{String(resumeSession.examType)} · {resumeSession.mode === 'TEST' ? 'Test mode' : 'Study mode'} · Question {resumeSession.currentIndex + 1} of {resumeSession.questions.length}</p>
+                    <p className="mt-1 text-xs text-slate-500">Updated {new Date(resumeSession.updatedAt).toLocaleString()}</p>
+                  </div>
+                  <div className="flex shrink-0 gap-2">
+                    <button onClick={() => { setQuestions(resumeSession.questions); setCurrentSources(resumeSession.sources || []); setSelectedExam(resumeSession.examType); setSelectedSubject(resumeSession.subject); setPracticeMode(resumeSession.mode); setScreen('PRACTICE'); }} className="rounded-xl bg-emerald-800 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-700">Resume session</button>
+                    <button onClick={() => { dismissStudyReturnSession(); setResumeSession(null); }} className="rounded-xl border border-emerald-300 px-3 py-3 text-sm font-semibold text-emerald-900">Dismiss</button>
+                  </div>
+                </div>
+              </section>
+            )}
+
             <section className="overflow-hidden rounded-2xl border border-brand-200 bg-white p-5 sm:p-7">
               <div className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-center">
                 <div className="max-w-xl">
@@ -725,6 +850,9 @@ const AppShell: React.FC = () => {
                 </button>
                 <button onClick={() => setScreen('STUDY_CHAT')} className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left transition hover:border-primary-300 hover:shadow-sm">
                   <span className="rounded-xl bg-primary-50 p-3 text-primary-700"><MessageCircle className="h-5 w-5" /></span><span><span className="block font-bold text-slate-900">Study Chat</span><span className="mt-1 block text-xs text-slate-500">Chat with AI and create notes</span></span>
+                </button>
+                <button onClick={() => setScreen('FLASHCARDS')} className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left transition hover:border-primary-300 hover:shadow-sm">
+                  <span className="rounded-xl bg-primary-50 p-3 text-primary-700"><BookA className="h-5 w-5" /></span><span><span className="block font-bold text-slate-900">Flashcards</span><span className="mt-1 block text-xs text-slate-500">Create and review offline</span></span>
                 </button>
               </div>
             </section>
@@ -1027,6 +1155,10 @@ const AppShell: React.FC = () => {
 
         {screen === 'NOTE_GENERATOR' && (
           <StudyNoteGenerator onBack={resetApp} onSignIn={() => setScreen('AUTH')} />
+        )}
+
+        {screen === 'FLASHCARDS' && (
+          <FlashcardStudy onBack={resetApp} />
         )}
 
         {screen === 'AUTH' && (
