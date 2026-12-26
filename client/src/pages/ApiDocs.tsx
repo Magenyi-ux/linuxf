@@ -83,7 +83,7 @@ export default function ApiDocs() {
           <p className="mt-3 text-sm leading-6 text-muted-foreground">
             Protected endpoints require the server-issued API key in the Authorization header. Keep the key in your backend secret store; never put it in browser code, a mobile app bundle, a public repository, or a URL.
           </p>
-          <CodeSample>{'curl -H "Authorization: Bearer $SPHERELEARN_API_KEY" \\\n  "https://YOUR-PREVIEW-HOST/api/v1/questions?limit=20&offset=0"'}</CodeSample>
+          <CodeSample>{'curl -H "Authorization: Bearer $SPHERELEARN_API_KEY" "https://YOUR-PREVIEW-HOST/api/v1/questions?limit=20&offset=0"'}</CodeSample>
           <p className="mt-3 text-sm leading-6 text-muted-foreground">
             The environment variable <code>SPHERELEARN_EDUSTARTUP_API_KEY</code> must be configured on the preview server. If it is absent, protected endpoints return <code>503 api_not_configured</code>; a missing or invalid key returns <code>401 unauthorized</code>.
           </p>
