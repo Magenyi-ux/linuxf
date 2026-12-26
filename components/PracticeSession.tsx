@@ -17,7 +17,7 @@ interface PracticeSessionProps {
   examType: ExamType;
   subject: Subject;
   mode: 'STUDY' | 'TEST';
-  studyMetadata?: { woundsToWingsChapters?: number[] };
+  woundsToWingsChapters?: number[];
   onFinish: (score: number, total: number) => void;
   onBack: () => void;
   onRetryFailedQuestion?: (record: FailedQuestionRecord) => void;
@@ -25,7 +25,7 @@ interface PracticeSessionProps {
 }
 
 export const PracticeSession: React.FC<PracticeSessionProps> = ({
-  questions, sources = [], examType, subject, mode, studyMetadata, onFinish, onBack, onRetryFailedQuestion, books = {}
+  questions, sources = [], examType, subject, mode, woundsToWingsChapters, onFinish, onBack, onRetryFailedQuestion, books = {}
 }) => {
   const { user: supabaseUser, session } = useAuth();
   const [deepDiveLoading, setDeepDiveLoading] = useState(false);
@@ -60,9 +60,9 @@ export const PracticeSession: React.FC<PracticeSessionProps> = ({
       sources,
       currentIndex: Math.min(currentIndex, questions.length - 1),
       answers,
-      metadata: studyMetadata,
+      metadata: woundsToWingsChapters ? { woundsToWingsChapters } : undefined,
     });
-  }, [examType, subject, mode, questions, sources, currentIndex, answers]);
+  }, [examType, subject, mode, questions, sources, currentIndex, answers, woundsToWingsChapters]);
 
   const currentQuestion = questions[currentIndex];
   const totalQuestions = questions.length;
