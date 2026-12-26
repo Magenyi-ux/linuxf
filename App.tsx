@@ -18,6 +18,8 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { enqueueAchievement, enqueueProgress } from './services/offlineQueue';
 import { deleteRemoteStudyPack, getRemoteAchievementKeys, getRemoteProgressTotals, getRemoteStudyPacks, syncUserData, upsertRemoteStudyPack } from './services/syncService';
 import { fetchExamQuestions } from './services/questionService';
+import { fetchWoundsToWingsRecords } from './services/woundsToWingsSource';
+import { selectWoundsToWingsQuestions } from './services/woundsToWingsPractice';
 import { getStudyReturnSessionForDashboard, dismissStudyReturnSession, type StudyReturnSession } from './services/studyReturn';
 import { dismissStudyReturnActivity, getStudyReturnActivities, type StudyReturnActivity } from './services/studyReturnActivity';
 import { trackEvent } from './services/analytics';
@@ -97,6 +99,8 @@ const AppShell: React.FC = () => {
   const [currentSources, setCurrentSources] = useState<string[]>([]);
   const [practiceMode, setPracticeMode] = useState<'STUDY' | 'TEST'>('STUDY');
   const [woundsToWingsChapters, setWoundsToWingsChapters] = useState<number[]>([1]);
+  const [isLoadingWoundsToWings, setIsLoadingWoundsToWings] = useState(false);
+  const [woundsToWingsError, setWoundsToWingsError] = useState('');
   const [showLibrary, setShowLibrary] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showSavedNotes, setShowSavedNotes] = useState(false);
@@ -547,6 +551,31 @@ const AppShell: React.FC = () => {
      }
   };
 
+  const handleStartWoundsToWings = async () => {
+    if (selectedExam !== ExamType.JAMB || selectedSubject !== Subject.WOUNDS_TO_WINGS || woundsToWingsChapters.length === 0 || isLoadingWoundsToWings) return;
+    setIsLoadingWoundsToWings(true);
+    setWoundsToWingsError('');
+    try {
+      const records = await fetchWoundsToWingsRecords();
+      const selected = selectWoundsToWingsQuestions(records, woundsToWingsChapters);
+      if (selected.length === 0) throw new Error('No valid questions were found for the selected chapters.');
+      setQuestions(selected);
+      setCurrentSources([
+        'Wounds to Wings · curated chapter practice set',
+        'JAMB-style practice; not official JAMB past questions',
+        `Chapters: ${woundsToWingsChapters.slice().sort((a, b) => a - b).join(', ')}`,
+      ]);
+      setSelectedExam(ExamType.JAMB);
+      setSelectedSubject(Subject.WOUNDS_TO_WINGS);
+      setActiveBookId(null);
+      setScreen('PRACTICE');
+    } catch (error) {
+      setWoundsToWingsError(error instanceof Error ? error.message : 'Could not load Wounds to Wings questions.');
+    } finally {
+      setIsLoadingWoundsToWings(false);
+    }
+  };
+
   const handleRetryFailedQuestion = (record: FailedQuestionRecord) => {
     setSelectedExam(record.examType);
     setSelectedSubject(record.subject);
@@ -798,7 +827,7 @@ const AppShell: React.FC = () => {
                     <p className="mt-1 text-xs text-slate-500">Updated {new Date(resumeSession.updatedAt).toLocaleString()}</p>
                   </div>
                   <div className="flex shrink-0 gap-2">
-                    <button onClick={() => { setQuestions(resumeSession.questions); setCurrentSources(resumeSession.sources || []); setSelectedExam(resumeSession.examType); setSelectedSubject(resumeSession.subject); setPracticeMode(resumeSession.mode); setScreen('PRACTICE'); }} className="rounded-xl bg-emerald-800 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-700">Resume session</button>
+                    <button onClick={() => { setQuestions(resumeSession.questions); setCurrentSources(resumeSession.sources || []); setSelectedExam(resumeSession.examType); setSelectedSubject(resumeSession.subject); setPracticeMode(resumeSession.mode); if (resumeSession.metadata?.woundsToWingsChapters?.length) setWoundsToWingsChapters(resumeSession.metadata.woundsToWingsChapters); setScreen('PRACTICE'); }} className="rounded-xl bg-emerald-800 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-700">Resume session</button>
                     <button onClick={() => { dismissStudyReturnSession(); setResumeSession(null); }} className="rounded-xl border border-emerald-300 px-3 py-3 text-sm font-semibold text-emerald-900">Dismiss</button>
                   </div>
                 </div>
@@ -950,10 +979,9 @@ const AppShell: React.FC = () => {
                   {(['STUDY', 'TEST'] as const).map(mode => <button key={mode} onClick={() => setPracticeMode(mode)} aria-pressed={practiceMode === mode} className={`rounded-xl border px-5 py-3 text-sm font-bold transition ${practiceMode === mode ? 'border-primary-600 bg-primary-50 text-primary-700' : 'border-gray-200 text-gray-600'}`}>{mode === 'STUDY' ? 'Practice with explanations' : 'Test mode'}</button>)}
                 </div>
               </div>
-              <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-                This subject is staged but cannot start yet. The question set’s answers and explanations must be verified, and redistribution rights must be confirmed before it can be loaded into Examply or cached offline.
-              </div>
-              <button disabled={woundsToWingsChapters.length === 0} onClick={() => window.alert('Wounds to Wings is not available for practice yet. Answer verification and redistribution rights are release blockers.')} className="mt-5 w-full rounded-xl bg-gray-300 px-5 py-4 font-bold text-gray-600 disabled:cursor-not-allowed">Practice unavailable until content approval</button>
+              <p className="mt-4 text-sm text-gray-600" aria-live="polite">Expected question count: {woundsToWingsChapters.length * 30}. The set is mixed across the chapters you select.</p>
+              {woundsToWingsError && <div role="alert" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{woundsToWingsError}</div>}
+              <button disabled={woundsToWingsChapters.length === 0 || isLoadingWoundsToWings} onClick={handleStartWoundsToWings} className="mt-5 w-full rounded-xl bg-primary-700 px-5 py-4 font-bold text-white hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-50">{isLoadingWoundsToWings ? 'Loading questions…' : `Start ${practiceMode === 'STUDY' ? 'study' : 'test'} session`}</button>
             </section>
           </div>
         )}
@@ -1074,8 +1102,9 @@ const AppShell: React.FC = () => {
                 examType={selectedExam}
                 subject={selectedSubject}
                 mode={practiceMode}
+                woundsToWingsChapters={selectedSubject === Subject.WOUNDS_TO_WINGS ? woundsToWingsChapters : undefined}
                 onFinish={handleFinishPractice}
-                onBack={() => setScreen(selectedExam === ExamType.STUDY_RAND ? 'STUDY_RAND_SUBJECTS' : 'YEAR_SELECT')}
+                onBack={() => setScreen(selectedExam === ExamType.STUDY_RAND ? 'STUDY_RAND_SUBJECTS' : selectedSubject === Subject.WOUNDS_TO_WINGS ? 'WOUNDS_TO_WINGS_CONFIG' : 'YEAR_SELECT')}
             />
         )}
 
