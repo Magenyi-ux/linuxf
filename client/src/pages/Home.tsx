@@ -622,6 +622,11 @@ export default function Home() {
                     Contact
                   </a>
                 </li>
+                <li>
+                  <a href="/api-docs" className="hover:text-primary transition">
+                    API Documentation
+                  </a>
+                </li>
               </ul>
             </div>
 

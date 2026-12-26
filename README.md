@@ -636,3 +636,8 @@ const { data } = trpc.items.getByIds.useQuery({ ids });
 **Rule:** Use sonner for toasts; do not add react-toastify or @radix-ui/react-toast
 
 **Rule:** If you put placeholder components for App.tsx routes, you MUST replace them with actual components after your implementation.
+
+
+## SphereLearn Question API
+
+Developer documentation is available on the website at `/api-docs` (for example, `https://YOUR-WEBSITE-HOST/api-docs`) and in [docs/edustartup-question-api.md](docs/edustartup-question-api.md). The API is a preview scaffold only; it does not serve question records until commercial redistribution rights are verified and a private server-side dataset provider is connected.
