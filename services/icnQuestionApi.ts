@@ -338,3 +338,50 @@ export const getQuestionsFromIcnApi = async (
     ],
   };
 };
+
+
+/**
+ * Loads Wounds to Wings through the shared UnifiedQuestions v2 manifest and
+ * encrypted offline pack cache used by ordinary Examply practice questions.
+ */
+export const getWoundsToWingsRecordsFromQuestionBank = async (): Promise<Array<{
+  id: string;
+  question: string;
+  option_a: string;
+  option_b: string;
+  option_c: string;
+  option_d: string;
+  correct_answer: string;
+  explanation: string;
+  tags: string[];
+}> | null> => {
+  const manifest = await getManifest();
+  if (!manifest) return null;
+  const entry = manifest.files.find(
+    (file) =>
+      normalizeSubject(file.subject) === normalizeSubject("Wounds to Wings") &&
+      file.examType.toUpperCase() === "PRACTICE" &&
+      file.path === "unified-v2/wounds-to-wings/practice/2026.json"
+  );
+  if (!entry) return null;
+  const body = await fetchEncryptedPackText(`${API_BASE}/${entry.path}`, entry.path, entry.sha256);
+  if (!body) return null;
+  try {
+    const records: Array<Record<string, unknown>> = JSON.parse(body);
+    if (!Array.isArray(records) || records.length !== entry.count || records.length !== 330) return null;
+    return records.map((record) => ({
+      id: text(record.sourceId),
+      question: text(record.questionText),
+      option_a: text(record.optionA),
+      option_b: text(record.optionB),
+      option_c: text(record.optionC),
+      option_d: text(record.optionD),
+      correct_answer: text(record.correctAnswer),
+      explanation: text(record.explanation),
+      tags: Array.isArray(record.tags) ? record.tags.map(text) : [],
+    }));
+  } catch (error) {
+    console.warn("Wounds to Wings question pack could not be parsed.", error);
+    return null;
+  }
+};
