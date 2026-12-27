@@ -38,7 +38,8 @@ export enum Subject {
   FOODS_NUTRITION = 'Foods and Nutrition',
   MARKETING = 'Marketing',
   TECHNICAL_DRAWING = 'Technical Drawing',
-  VISUAL_ART = 'Visual Art'
+  VISUAL_ART = 'Visual Art',
+  WOUNDS_TO_WINGS = 'Wounds to Wings'
 }
 
 export interface Question {
@@ -80,4 +81,4 @@ export interface UserProfile {
   chatBotPosition?: { x: number; y: number } | null;
 }
 
-export type ScreenState = 'HOME' | 'STREAM_SELECT' | 'EXAM_SELECT' | 'SUBJECT_SELECT' | 'YEAR_SELECT' | 'LOADING' | 'PRACTICE' | 'RESULTS' | 'PROFILE' | 'CHAT' | 'AUTH' | 'ADMIN' | 'STUDY_RAND_SUBJECTS' | 'STUDY_CHAT' | 'NOTE_GENERATOR' | 'FAILURE_ROOM' | 'FLASHCARDS';
+export type ScreenState = 'HOME' | 'STREAM_SELECT' | 'EXAM_SELECT' | 'SUBJECT_SELECT' | 'YEAR_SELECT' | 'LOADING' | 'PRACTICE' | 'RESULTS' | 'PROFILE' | 'CHAT' | 'AUTH' | 'ADMIN' | 'STUDY_RAND_SUBJECTS' | 'STUDY_CHAT' | 'NOTE_GENERATOR' | 'FAILURE_ROOM' | 'FLASHCARDS' | 'WOUNDS_TO_WINGS_CONFIG';

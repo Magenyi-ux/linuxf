@@ -18,6 +18,8 @@ import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { enqueueAchievement, enqueueProgress } from './services/offlineQueue';
 import { deleteRemoteStudyPack, getRemoteAchievementKeys, getRemoteProgressTotals, getRemoteStudyPacks, syncUserData, upsertRemoteStudyPack } from './services/syncService';
 import { fetchExamQuestions } from './services/questionService';
+import { fetchWoundsToWingsRecords } from './services/woundsToWingsSource';
+import { selectWoundsToWingsQuestions } from './services/woundsToWingsPractice';
 import { getStudyReturnSessionForDashboard, dismissStudyReturnSession, type StudyReturnSession } from './services/studyReturn';
 import { dismissStudyReturnActivity, getStudyReturnActivities, type StudyReturnActivity } from './services/studyReturnActivity';
 import { trackEvent } from './services/analytics';
@@ -68,7 +70,7 @@ const SUBJECTS_BY_STREAM: Record<StreamType, Subject[]> = {
     Subject.ENGLISH, Subject.MATHEMATICS,
     Subject.LITERATURE, Subject.GOVERNMENT, Subject.HISTORY, 
     Subject.CIVIC_EDUCATION, Subject.CRS, Subject.IRS, 
-    Subject.FRENCH, Subject.ARABIC, Subject.GEOGRAPHY, Subject.VISUAL_ART
+    Subject.FRENCH, Subject.ARABIC, Subject.GEOGRAPHY, Subject.VISUAL_ART, Subject.WOUNDS_TO_WINGS
   ],
   COMMERCIAL: [
     Subject.ENGLISH, Subject.MATHEMATICS,
@@ -96,6 +98,9 @@ const AppShell: React.FC = () => {
   const [questions, setQuestions] = useState<Question[]>([]);
   const [currentSources, setCurrentSources] = useState<string[]>([]);
   const [practiceMode, setPracticeMode] = useState<'STUDY' | 'TEST'>('STUDY');
+  const [woundsToWingsChapters, setWoundsToWingsChapters] = useState<number[]>([1]);
+  const [isLoadingWoundsToWings, setIsLoadingWoundsToWings] = useState(false);
+  const [woundsToWingsError, setWoundsToWingsError] = useState('');
   const [showLibrary, setShowLibrary] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showSavedNotes, setShowSavedNotes] = useState(false);
@@ -546,6 +551,31 @@ const AppShell: React.FC = () => {
      }
   };
 
+  const handleStartWoundsToWings = async () => {
+    if (selectedExam !== ExamType.JAMB || selectedSubject !== Subject.WOUNDS_TO_WINGS || woundsToWingsChapters.length === 0 || isLoadingWoundsToWings) return;
+    setIsLoadingWoundsToWings(true);
+    setWoundsToWingsError('');
+    try {
+      const records = await fetchWoundsToWingsRecords();
+      const selected = selectWoundsToWingsQuestions(records, woundsToWingsChapters);
+      if (selected.length === 0) throw new Error('No valid questions were found for the selected chapters.');
+      setQuestions(selected);
+      setCurrentSources([
+        'Wounds to Wings · curated chapter practice set',
+        'JAMB-style practice; not official JAMB past questions',
+        `Chapters: ${woundsToWingsChapters.slice().sort((a, b) => a - b).join(', ')}`,
+      ]);
+      setSelectedExam(ExamType.JAMB);
+      setSelectedSubject(Subject.WOUNDS_TO_WINGS);
+      setActiveBookId(null);
+      setScreen('PRACTICE');
+    } catch (error) {
+      setWoundsToWingsError(error instanceof Error ? error.message : 'Could not load Wounds to Wings questions.');
+    } finally {
+      setIsLoadingWoundsToWings(false);
+    }
+  };
+
   const handleRetryFailedQuestion = (record: FailedQuestionRecord) => {
     setSelectedExam(record.examType);
     setSelectedSubject(record.subject);
@@ -797,7 +827,7 @@ const AppShell: React.FC = () => {
                     <p className="mt-1 text-xs text-slate-500">Updated {new Date(resumeSession.updatedAt).toLocaleString()}</p>
                   </div>
                   <div className="flex shrink-0 gap-2">
-                    <button onClick={() => { setQuestions(resumeSession.questions); setCurrentSources(resumeSession.sources || []); setSelectedExam(resumeSession.examType); setSelectedSubject(resumeSession.subject); setPracticeMode(resumeSession.mode); setScreen('PRACTICE'); }} className="rounded-xl bg-emerald-800 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-700">Resume session</button>
+                    <button onClick={() => { setQuestions(resumeSession.questions); setCurrentSources(resumeSession.sources || []); setSelectedExam(resumeSession.examType); setSelectedSubject(resumeSession.subject); setPracticeMode(resumeSession.mode); if (resumeSession.metadata?.woundsToWingsChapters?.length) setWoundsToWingsChapters(resumeSession.metadata.woundsToWingsChapters); setScreen('PRACTICE'); }} className="rounded-xl bg-emerald-800 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-700">Resume session</button>
                     <button onClick={() => { dismissStudyReturnSession(); setResumeSession(null); }} className="rounded-xl border border-emerald-300 px-3 py-3 text-sm font-semibold text-emerald-900">Dismiss</button>
                   </div>
                 </div>
@@ -913,13 +943,46 @@ const AppShell: React.FC = () => {
             <button onClick={() => setScreen('EXAM_SELECT')} className="mb-8 flex items-center gap-2 text-sm font-bold text-gray-400 hover:text-primary-600 transition-colors"><ArrowLeft className="w-4 h-4" /> Back to Exams</button>
             <h2 className="text-4xl font-black text-gray-900 mb-8">Select a subject</h2>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {SUBJECTS_BY_STREAM[selectedStream].map(subject => (
-                <button key={subject} onClick={() => { setSelectedSubject(subject); setScreen('YEAR_SELECT'); }} className="p-5 bg-white border border-gray-100 rounded-2xl text-left hover:border-primary-300 hover:shadow-lg transition-all flex items-center gap-4">
+              {SUBJECTS_BY_STREAM[selectedStream].filter(subject => selectedExam === ExamType.JAMB || subject !== Subject.WOUNDS_TO_WINGS).map(subject => (
+                <button key={subject} onClick={() => { setSelectedSubject(subject); if (selectedExam === ExamType.JAMB && subject === Subject.WOUNDS_TO_WINGS) { setWoundsToWingsChapters([1]); setPracticeMode('STUDY'); setScreen('WOUNDS_TO_WINGS_CONFIG'); } else { setScreen('YEAR_SELECT'); } }} className="p-5 bg-white border border-gray-100 rounded-2xl text-left hover:border-primary-300 hover:shadow-lg transition-all flex items-center gap-4">
                   <div className="w-11 h-11 bg-primary-50 text-primary-600 rounded-xl flex items-center justify-center">{getSubjectIcon(subject)}</div>
                   <span className="font-black text-gray-900">{subject}</span>
                 </button>
               ))}
             </div>
+          </div>
+        )}
+
+        {screen === 'WOUNDS_TO_WINGS_CONFIG' && selectedExam === ExamType.JAMB && selectedSubject === Subject.WOUNDS_TO_WINGS && (
+          <div className="mx-auto max-w-3xl animate-fade-in">
+            <button onClick={() => setScreen('SUBJECT_SELECT')} className="mb-6 flex items-center gap-2 text-sm font-semibold text-gray-500 hover:text-primary-600"><ArrowLeft className="h-4 w-4" /> Back to JAMB subjects</button>
+            <p className="text-xs font-bold uppercase tracking-widest text-primary-600">JAMB UTME · Independent subject</p>
+            <h1 className="mt-2 text-3xl font-black text-gray-900">Wounds to Wings</h1>
+            <p className="mt-2 text-sm text-gray-500">Choose chapters for a mixed-question practice session. Chapter 1 is selected by default.</p>
+            <section className="mt-6 rounded-2xl border border-gray-200 bg-white p-5">
+              <h2 className="font-bold text-gray-900">Select chapters</h2>
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {Array.from({ length: 11 }, (_, index) => index + 1).map(chapter => (
+                  <label key={chapter} className="flex cursor-pointer items-center gap-3 rounded-xl border border-gray-200 p-3 text-sm font-medium text-gray-800 hover:border-primary-300">
+                    <input type="checkbox" checked={woundsToWingsChapters.includes(chapter)} onChange={event => setWoundsToWingsChapters(current => event.target.checked ? [...current, chapter].sort((a, b) => a - b) : current.filter(value => value !== chapter))} />
+                    Chapter {chapter}{chapter === 1 ? ' · Reality Check' : ''}
+                  </label>
+                ))}
+              </div>
+              <div className="mt-6">
+                <h2 className="font-bold text-gray-900">Question focus</h2>
+                <p className="mt-1 text-sm text-gray-600">Mixed questions</p>
+              </div>
+              <div className="mt-5">
+                <h2 className="font-bold text-gray-900">Mode</h2>
+                <div className="mt-3 flex gap-3">
+                  {(['STUDY', 'TEST'] as const).map(mode => <button key={mode} onClick={() => setPracticeMode(mode)} aria-pressed={practiceMode === mode} className={`rounded-xl border px-5 py-3 text-sm font-bold transition ${practiceMode === mode ? 'border-primary-600 bg-primary-50 text-primary-700' : 'border-gray-200 text-gray-600'}`}>{mode === 'STUDY' ? 'Practice with explanations' : 'Test mode'}</button>)}
+                </div>
+              </div>
+              <p className="mt-4 text-sm text-gray-600" aria-live="polite">Expected question count: {woundsToWingsChapters.length * 30}. The set is mixed across the chapters you select.</p>
+              {woundsToWingsError && <div role="alert" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{woundsToWingsError}</div>}
+              <button disabled={woundsToWingsChapters.length === 0 || isLoadingWoundsToWings} onClick={handleStartWoundsToWings} className="mt-5 w-full rounded-xl bg-primary-700 px-5 py-4 font-bold text-white hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-50">{isLoadingWoundsToWings ? 'Loading questions…' : `Start ${practiceMode === 'STUDY' ? 'study' : 'test'} session`}</button>
+            </section>
           </div>
         )}
 
@@ -1039,8 +1102,9 @@ const AppShell: React.FC = () => {
                 examType={selectedExam}
                 subject={selectedSubject}
                 mode={practiceMode}
+                woundsToWingsChapters={selectedSubject === Subject.WOUNDS_TO_WINGS ? woundsToWingsChapters : undefined}
                 onFinish={handleFinishPractice}
-                onBack={() => setScreen(selectedExam === ExamType.STUDY_RAND ? 'STUDY_RAND_SUBJECTS' : 'YEAR_SELECT')}
+                onBack={() => setScreen(selectedExam === ExamType.STUDY_RAND ? 'STUDY_RAND_SUBJECTS' : selectedSubject === Subject.WOUNDS_TO_WINGS ? 'WOUNDS_TO_WINGS_CONFIG' : 'YEAR_SELECT')}
             />
         )}
 
