@@ -927,13 +927,29 @@ const AppShell: React.FC = () => {
             <button onClick={() => setScreen('HOME')} className="mb-8 flex items-center gap-2 text-sm font-bold text-gray-400 hover:text-primary-600 transition-colors"><ArrowLeft className="w-4 h-4" /> Back</button>
             <h2 className="text-4xl font-black text-gray-900 mb-3">Choose your exam</h2>
             <p className="text-gray-500 mb-10">Select a past-question bank to download for offline study.</p>
-            <div className="grid md:grid-cols-3 gap-5">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {Object.values(ExamType).filter(e => e !== ExamType.STUDY_RAND).map(exam => (
-                <button key={exam} onClick={() => { setSelectedExam(exam); setScreen('SUBJECT_SELECT'); }} className="p-7 bg-white border border-gray-100 rounded-xl text-left hover:border-primary-300 hover:shadow-sm transition-all">
-                  <h3 className="text-2xl font-black text-gray-900">{exam}</h3>
-                  <p className="text-sm text-gray-500 mt-2">Past questions and offline practice.</p>
+                <button key={exam} onClick={() => { setSelectedExam(exam); setScreen('SUBJECT_SELECT'); }} className="min-h-32 rounded-2xl border border-gray-200 bg-white p-5 text-left transition-all hover:border-primary-300 hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
+                  <h3 className="text-xl font-black text-gray-900">{exam}</h3>
+                  <p className="mt-2 text-sm text-gray-500">Past questions and offline practice.</p>
                 </button>
               ))}
+              <button
+                onClick={() => {
+                  setSelectedExam(ExamType.JAMB);
+                  setSelectedSubject(Subject.WOUNDS_TO_WINGS);
+                  setWoundsToWingsChapters([1]);
+                  setPracticeMode('STUDY');
+                  setWoundsToWingsError('');
+                  setScreen('WOUNDS_TO_WINGS_CONFIG');
+                }}
+                className="min-h-32 rounded-2xl border border-primary-200 bg-primary-50 p-5 text-left transition-all hover:border-primary-400 hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
+                aria-label="Open Wounds to Wings revision"
+              >
+                <span className="text-xs font-bold uppercase tracking-wider text-primary-700">Revision material</span>
+                <h3 className="mt-2 text-xl font-black text-gray-900">Wounds to Wings</h3>
+                <p className="mt-2 text-sm text-gray-600">Chapter-based JAMB-style practice.</p>
+              </button>
             </div>
           </div>
         )}
