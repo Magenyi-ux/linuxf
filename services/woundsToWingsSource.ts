@@ -1,14 +1,9 @@
+import { BUNDLED_WOUNDS_TO_WINGS_2026 } from "./woundsToWingsBundledData";
 import type { WoundsToWingsRecord } from "./woundsToWingsPractice";
-import { getWoundsToWingsRecordsFromQuestionBank } from "./icnQuestionApi";
 
 /**
- * Wounds to Wings uses the same UnifiedQuestions v2 manifest, question-bank
- * API, SHA-256 validation, and encrypted offline pack cache as Examply practice.
+ * Wounds to Wings ships inside the PWA bundle. It does not call the question-bank
+ * API, fetch a remote manifest, or require a first online download.
  */
-export const fetchWoundsToWingsRecords = async (): Promise<WoundsToWingsRecord[]> => {
-  const records = await getWoundsToWingsRecordsFromQuestionBank();
-  if (!records?.length) {
-    throw new Error("Wounds to Wings is not available in the UnifiedQuestions question bank yet. Connect to the internet and try again.");
-  }
-  return records;
-};
+export const fetchWoundsToWingsRecords = async (): Promise<WoundsToWingsRecord[]> =>
+  BUNDLED_WOUNDS_TO_WINGS_2026;
