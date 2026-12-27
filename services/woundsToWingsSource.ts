@@ -1,28 +1,14 @@
 import type { WoundsToWingsRecord } from "./woundsToWingsPractice";
-
-type WoundsToWingsApiResponse = {
-  questions?: WoundsToWingsRecord[];
-  error?: string;
-};
+import { getWoundsToWingsRecordsFromQuestionBank } from "./icnQuestionApi";
 
 /**
- * Fetches the private, server-approved Wounds to Wings question bank.
- * The browser never receives the private GitHub token. Practice sessions are
- * saved by the existing Study Return mechanism, so an opened session can resume
- * offline without changing the UnifiedQuestions cache or manifest.
+ * Wounds to Wings uses the same UnifiedQuestions v2 manifest, question-bank
+ * API, SHA-256 validation, and encrypted offline pack cache as Examply practice.
  */
 export const fetchWoundsToWingsRecords = async (): Promise<WoundsToWingsRecord[]> => {
-  const response = await fetch("/api/wounds-to-wings", {
-    method: "GET",
-    headers: { Accept: "application/json" },
-    cache: "no-store",
-  });
-  const payload = await response.json().catch(() => ({})) as WoundsToWingsApiResponse;
-  if (!response.ok) {
-    throw new Error(payload.error || "Wounds to Wings content is not enabled yet.");
+  const records = await getWoundsToWingsRecordsFromQuestionBank();
+  if (!records?.length) {
+    throw new Error("Wounds to Wings is not available in the UnifiedQuestions question bank yet. Connect to the internet and try again.");
   }
-  if (!Array.isArray(payload.questions) || payload.questions.length === 0) {
-    throw new Error("The Wounds to Wings question source returned no questions.");
-  }
-  return payload.questions;
+  return records;
 };
