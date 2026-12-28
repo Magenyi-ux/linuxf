@@ -184,6 +184,20 @@ export const Auth: React.FC<AuthProps> = ({ onAuthComplete, onBack }) => {
           <button type="submit" disabled={loading} className="w-full py-4 bg-primary-600 text-white font-black rounded-2xl hover:bg-primary-700 shadow-xl shadow-primary-500/30 transition-all flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed group">
             {loading ? <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <>{mode === 'SIGN_IN' ? 'SIGN IN' : 'CREATE ACCOUNT'}<ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" /></>}
           </button>
+
+          {mode === 'SIGN_UP' && (
+            <p className="text-center text-xs leading-5 text-gray-500">
+              By creating an account, you agree to SphereLearn’s{' '}
+              <a
+                href="https://spherelearn.name.ng/legal/terms"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-primary-600 underline underline-offset-2 hover:text-primary-700"
+              >
+                Terms and Conditions
+              </a>.
+            </p>
+          )}
         </form>
 
         <div className="mt-10 text-center">
