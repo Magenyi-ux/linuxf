@@ -24,14 +24,14 @@ type Topic = {
 type SubjectNotes = { subject?: string; topics?: Topic[] };
 type NotesDataset = { title?: string; level?: string; total_topics?: number; total_subtopics?: number; subjects?: SubjectNotes[] };
 
-const DATA_URL = 'https://raw.githubusercontent.com/Magenyi-ux/linuxf/main/SS1-SS3_All_Subjects_Combined_Student_Notes.json';
+const DATA_URL = 'https://raw.githubusercontent.com/Magenyi-ux/linuxf/main/SS1-SS3_x5f_All_x5f_Subjects_x5f_Combined_x5f_Student_x5f_Notes.json';
 
 function plainText(value: unknown): string {
   if (typeof value === 'string') return value;
   if (Array.isArray(value)) return value.map(plainText).filter(Boolean).join('\n');
   if (value && typeof value === 'object') {
     const obj = value as Record<string, unknown>;
-    return String(obj.text ?? obj.notes ?? obj.content ?? obj.description ?? '');
+    return String(obj.text ?? obj.notes ?? obj.content ?? obj.description ?? [obj.question ? 'Question: ' + obj.question : '', obj.solution ? 'Solution: ' + obj.solution : '', obj.answer ? 'Answer: ' + obj.answer : ''].filter(Boolean).join('\\n'));
   }
   return '';
 }
