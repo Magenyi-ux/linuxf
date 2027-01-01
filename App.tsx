@@ -10,6 +10,7 @@ import { FailureRoom, type FailedQuestionRecord } from './components/FailureRoom
 import { Profile } from './components/Profile';
 import { AdminDashboard } from './components/AdminDashboard';
 import { StudyNotesLibrary } from './components/StudyNotesLibrary';
+import { PublicStudyLibrary } from './components/PublicStudyLibrary';
 import { StudyChat } from './components/StudyChat';
 import { StudyNoteGenerator } from './components/StudyNoteGenerator';
 import { FlashcardStudy } from './components/FlashcardStudy';
@@ -104,6 +105,7 @@ const AppShell: React.FC = () => {
   const [showLibrary, setShowLibrary] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showSavedNotes, setShowSavedNotes] = useState(false);
+  const [showPublicNotes, setShowPublicNotes] = useState(false);
   const [activeBookId, setActiveBookId] = useState<string | null>(null);
   const [isSearching, setIsSearching] = useState(false);
   
@@ -875,6 +877,9 @@ const AppShell: React.FC = () => {
                 <button onClick={() => setShowLibrary(true)} className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left transition hover:border-primary-300 hover:shadow-sm">
                   <span className="rounded-xl bg-primary-50 p-3 text-primary-700"><Library className="h-5 w-5" /></span><span><span className="block font-bold text-slate-900">My library</span><span className="mt-1 block text-xs text-slate-500">Your downloaded packs</span></span>
                 </button>
+                <button onClick={() => setShowPublicNotes(true)} className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left transition hover:border-primary-300 hover:shadow-sm">
+                  <span className="rounded-xl bg-slate-100 p-3 text-slate-800"><BookOpen className="h-5 w-5" /></span><span><span className="block font-bold text-slate-900">Study notes</span><span className="mt-1 block text-xs text-slate-500">Browse SS1–SS3 subject notes</span></span>
+                </button>
                 <button onClick={() => setScreen('STUDY_RAND_SUBJECTS')} className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 text-left transition hover:border-primary-300 hover:shadow-sm">
                   <span className="rounded-xl bg-primary-50 p-3 text-primary-700"><GraduationCap className="h-5 w-5" /></span><span><span className="block font-bold text-slate-900">Random practice</span><span className="mt-1 block text-xs text-slate-500">Mix your subjects</span></span>
                 </button>
@@ -1251,6 +1256,8 @@ const AppShell: React.FC = () => {
           />
         )}
       </main>
+
+      {showPublicNotes && <PublicStudyLibrary onClose={() => setShowPublicNotes(false)} />}
 
       {showSavedNotes && <StudyNotesLibrary onClose={() => setShowSavedNotes(false)} />}
 
