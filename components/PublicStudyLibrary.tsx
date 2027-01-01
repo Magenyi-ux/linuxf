@@ -121,8 +121,18 @@ export function PublicStudyLibrary({ onClose }: { onClose: () => void }) {
 
   const renderImage = (item: NoteImage | string, key: string) => {
     const info = imageInfo(item);
-    if (!info) return null;
-    return <figure key={key} className="my-4 overflow-hidden rounded-xl border border-slate-200 bg-white"><img src={info.src} alt={info.caption || 'Study diagram'} loading="lazy" className="mx-auto max-h-[420px] w-auto max-w-full object-contain" /><figcaption className="px-3 py-2 text-center text-xs text-slate-500">{info.caption}</figcaption></figure>;
+    if (info) {
+      return <figure key={key} className="my-4 overflow-hidden rounded-xl border border-slate-200 bg-white"><img src={info.src} alt={info.caption || 'Study diagram'} loading="lazy" className="mx-auto max-h-[420px] w-auto max-w-full object-contain" /><figcaption className="px-3 py-2 text-center text-xs text-slate-500">{info.caption}</figcaption></figure>;
+    }
+    if (typeof item === 'string' || !item || typeof item !== 'object') return null;
+    const diagram = item as NoteImage & { ascii_diagram?: string; labels?: string[]; how_to_draw?: string };
+    if (!diagram.ascii_diagram && !diagram.how_to_draw && !diagram.labels?.length) return null;
+    return <figure key={key} className="my-4 overflow-hidden rounded-xl border border-slate-200 bg-white p-4">
+      {diagram.caption && <figcaption className="mb-3 text-sm font-semibold text-slate-800">{diagram.caption}</figcaption>}
+      {diagram.ascii_diagram && <pre className="overflow-x-auto rounded-lg bg-slate-50 p-3 text-xs leading-5 text-slate-800">{diagram.ascii_diagram}</pre>}
+      {diagram.labels?.length ? <div className="mt-3"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">Labels</p><p className="mt-1 text-sm text-slate-700">{diagram.labels.join(' · ')}</p></div> : null}
+      {diagram.how_to_draw && <div className="mt-3"><p className="text-xs font-bold uppercase tracking-wide text-slate-500">How to draw</p><p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-700">{diagram.how_to_draw}</p></div>}
+    </figure>;
   };
 
   return <div className="fixed inset-0 z-[100] overflow-y-auto bg-slate-50" role="dialog" aria-modal="true" aria-label="Public study notes library">
