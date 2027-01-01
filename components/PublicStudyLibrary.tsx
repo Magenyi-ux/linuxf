@@ -77,6 +77,7 @@ export function PublicStudyLibrary({ onClose }: { onClose: () => void }) {
       const subtopic = params.get('notesSubtopic');
       setTopicIndex(topic === null ? null : Number(topic));
       setSubtopicIndex(subtopic === null ? null : Number(subtopic));
+      if (!params.has('notesSubject')) onClose();
     };
     readRoute();
     window.addEventListener('popstate', readRoute);
