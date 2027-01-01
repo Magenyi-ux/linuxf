@@ -105,7 +105,7 @@ const AppShell: React.FC = () => {
   const [showLibrary, setShowLibrary] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showSavedNotes, setShowSavedNotes] = useState(false);
-  const [showPublicNotes, setShowPublicNotes] = useState(false);
+  const [showPublicNotes, setShowPublicNotes] = useState(() => new URLSearchParams(window.location.search).has('notesSubject'));
   const [activeBookId, setActiveBookId] = useState<string | null>(null);
   const [isSearching, setIsSearching] = useState(false);
   
