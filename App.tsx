@@ -575,9 +575,25 @@ const AppShell: React.FC = () => {
 
   useEffect(() => {
     if (screen !== 'WOUNDS_TO_WINGS_CONFIG') return;
+    let active = true;
     setWoundsToWingsAccess('checking');
-    void checkWoundsToWingsAccess();
-  }, [screen, supabaseUser?.id, isSupabaseConfigured]);
+    const check = async () => {
+      if (!isSupabaseConfigured || !supabaseUser) {
+        if (active) setWoundsToWingsAccess('denied');
+        return;
+      }
+      try {
+        const { data, error } = await supabase.rpc('check_feature_access', { p_feature: 'wounds-to-wings' });
+        if (error) throw error;
+        if (active) setWoundsToWingsAccess(data === true ? 'allowed' : 'denied');
+      } catch (error) {
+        console.error('Wounds to Wings entitlement check failed:', error);
+        if (active) setWoundsToWingsAccess('denied');
+      }
+    };
+    void check();
+    return () => { active = false; };
+  }, [screen, supabaseUser?.id]);
 
   const handleStartWoundsToWings = async () => {
     if (selectedExam !== ExamType.JAMB || selectedSubject !== Subject.WOUNDS_TO_WINGS || woundsToWingsChapters.length === 0 || isLoadingWoundsToWings) return;
