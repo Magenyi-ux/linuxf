@@ -24,6 +24,7 @@ import { selectWoundsToWingsQuestions } from './services/woundsToWingsPractice';
 import { getStudyReturnSessionForDashboard, dismissStudyReturnSession, type StudyReturnSession } from './services/studyReturn';
 import { dismissStudyReturnActivity, getStudyReturnActivities, type StudyReturnActivity } from './services/studyReturnActivity';
 import { trackEvent } from './services/analytics';
+import { isSupabaseConfigured, supabase } from './services/supabaseClient';
 import { captureReferralKeyFromUrl, fetchMyReferralSummary, type ReferralSummary } from './services/referralService';
 import { 
   GraduationCap, ArrowRight, Library, DownloadCloud, BookOpen, MessageCircle, 
@@ -101,6 +102,7 @@ const AppShell: React.FC = () => {
   const [practiceMode, setPracticeMode] = useState<'STUDY' | 'TEST'>('STUDY');
   const [woundsToWingsChapters, setWoundsToWingsChapters] = useState<number[]>([1]);
   const [isLoadingWoundsToWings, setIsLoadingWoundsToWings] = useState(false);
+  const [woundsToWingsAccess, setWoundsToWingsAccess] = useState<'checking' | 'allowed' | 'denied'>('checking');
   const [woundsToWingsError, setWoundsToWingsError] = useState('');
   const [showLibrary, setShowLibrary] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
@@ -553,8 +555,37 @@ const AppShell: React.FC = () => {
      }
   };
 
+  const checkWoundsToWingsAccess = async (): Promise<boolean> => {
+    if (!isSupabaseConfigured || !supabaseUser) {
+      setWoundsToWingsAccess('denied');
+      return false;
+    }
+    try {
+      const { data, error } = await supabase.rpc('check_feature_access', { p_feature: 'wounds-to-wings' });
+      if (error) throw error;
+      const allowed = data === true;
+      setWoundsToWingsAccess(allowed ? 'allowed' : 'denied');
+      return allowed;
+    } catch (error) {
+      console.error('Wounds to Wings entitlement check failed:', error);
+      setWoundsToWingsAccess('denied');
+      return false;
+    }
+  };
+
+  useEffect(() => {
+    if (screen !== 'WOUNDS_TO_WINGS_CONFIG') return;
+    setWoundsToWingsAccess('checking');
+    void checkWoundsToWingsAccess();
+  }, [screen, supabaseUser?.id, isSupabaseConfigured]);
+
   const handleStartWoundsToWings = async () => {
     if (selectedExam !== ExamType.JAMB || selectedSubject !== Subject.WOUNDS_TO_WINGS || woundsToWingsChapters.length === 0 || isLoadingWoundsToWings) return;
+    const hasAccess = await checkWoundsToWingsAccess();
+    if (!hasAccess) {
+      setWoundsToWingsError(supabaseUser ? 'Wounds to Wings is a premium feature. Your account does not have active premium access.' : 'Wounds to Wings is a premium feature. Sign in and activate premium access to continue.');
+      return;
+    }
     setIsLoadingWoundsToWings(true);
     setWoundsToWingsError('');
     try {
@@ -980,6 +1011,15 @@ const AppShell: React.FC = () => {
             <p className="text-xs font-bold uppercase tracking-widest text-primary-600">JAMB UTME · Independent subject</p>
             <h1 className="mt-2 text-3xl font-black text-gray-900">Wounds to Wings</h1>
             <p className="mt-2 text-sm text-gray-500">Choose chapters for a mixed-question practice session. Chapter 1 is selected by default.</p>
+            {woundsToWingsAccess !== 'allowed' ? (
+              <section className="mt-6 rounded-2xl border border-amber-200 bg-amber-50 p-5" aria-live="polite">
+                <h2 className="font-bold text-amber-950">Premium feature</h2>
+                <p className="mt-2 text-sm text-amber-900">Wounds to Wings requires active premium access. Sign in and have your premium entitlement activated to unlock the chapters and questions.</p>
+                {woundsToWingsAccess === 'checking' && <p className="mt-3 text-sm text-amber-800">Checking premium access…</p>}
+                {!supabaseUser && <button onClick={() => setScreen('AUTH')} className="mt-4 rounded-xl bg-primary-700 px-5 py-3 text-sm font-bold text-white hover:bg-primary-800">Sign in</button>}
+                {woundsToWingsAccess === 'denied' && supabaseUser && <p className="mt-3 text-sm text-amber-800">No active premium entitlement was found for this account.</p>}
+              </section>
+            ) : (
             <section className="mt-6 rounded-2xl border border-gray-200 bg-white p-5">
               <h2 className="font-bold text-gray-900">Select chapters</h2>
               <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -1004,6 +1044,7 @@ const AppShell: React.FC = () => {
               {woundsToWingsError && <div role="alert" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{woundsToWingsError}</div>}
               <button disabled={woundsToWingsChapters.length === 0 || isLoadingWoundsToWings} onClick={handleStartWoundsToWings} className="mt-5 w-full rounded-xl bg-primary-700 px-5 py-4 font-bold text-white hover:bg-primary-800 disabled:cursor-not-allowed disabled:opacity-50">{isLoadingWoundsToWings ? 'Loading questions…' : `Start ${practiceMode === 'STUDY' ? 'study' : 'test'} session`}</button>
             </section>
+            )}
           </div>
         )}
 
