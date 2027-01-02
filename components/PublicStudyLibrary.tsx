@@ -60,12 +60,47 @@ export function PublicStudyLibrary({ onClose }: { onClose: () => void }) {
 
   useEffect(() => {
     let active = true;
-    fetch(DATA_URL).then(response => {
-      if (!response.ok) throw new Error('The notes file could not be loaded.');
-      return response.json();
-    }).then(data => { if (active) { setDataset(data as NotesDataset); setError(''); } })
-      .catch(() => { if (active) setError('We could not load the study notes. Check your connection and try again.'); })
-      .finally(() => { if (active) setLoading(false); });
+    const cacheKey = 'spherelearn_public_study_notes_v1';
+    let hasCachedDataset = false;
+
+    // Show a previously downloaded copy immediately so repeat visits can work offline.
+    try {
+      const cached = window.localStorage.getItem(cacheKey);
+      if (cached) {
+        const parsed = JSON.parse(cached) as NotesDataset;
+        if (Array.isArray(parsed.subjects)) {
+          hasCachedDataset = true;
+          setDataset(parsed);
+          setLoading(false);
+          setError('');
+        }
+      }
+    } catch {
+      // Ignore unavailable storage or invalid cached data and try the network.
+    }
+
+    fetch(DATA_URL)
+      .then(response => {
+        if (!response.ok) throw new Error('The notes file could not be loaded.');
+        return response.json();
+      })
+      .then(data => {
+        if (!active || !data || !Array.isArray(data.subjects)) return;
+        setDataset(data as NotesDataset);
+        setError('');
+        try { window.localStorage.setItem(cacheKey, JSON.stringify(data)); } catch {
+          // The library remains usable if device storage is full or disabled.
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        if (!hasCachedDataset) {
+          setError('We could not load the study notes. Connect to the internet and try again. If you have opened the library before, try reloading once to use its saved copy.');
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
     return () => { active = false; };
   }, []);
 
